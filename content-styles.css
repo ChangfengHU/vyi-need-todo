@@ -1,0 +1,526 @@
+/* =========================================
+   智能待办管理 - 内容脚本样式
+   ========================================= */
+
+/* 预览模态框 */
+.smart-todo-modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 2147483647;
+    animation: smartTodoFadeIn 0.2s ease;
+}
+
+/* ... (lines 67-299 kept as is, just removing lines 5-53) ... */
+
+/* ... (skipping to floating ball styles to update them) ... */
+
+/* 全局悬浮球 */
+#smart-todo-float-ball {
+    position: fixed;
+    bottom: 40px;
+    right: 40px;
+    z-index: 2147483647;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Microsoft YaHei', sans-serif;
+}
+
+.smart-todo-ball-content {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    box-shadow: 0 4px 20px rgba(102, 126, 234, 0.4), 0 8px 32px rgba(0, 0, 0, 0.2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    position: relative;
+    z-index: 2;
+}
+
+.smart-todo-ball-content:hover {
+    transform: scale(1.1) rotate(10deg);
+}
+
+.smart-todo-ball-icon {
+    font-size: 24px;
+    transition: all 0.3s ease;
+}
+
+#smart-todo-float-ball.expanded .smart-todo-ball-icon {
+    transform: rotate(45deg);
+}
+
+.smart-todo-ball-menu {
+    position: absolute;
+    bottom: 10px;
+    right: 10px;
+    padding-bottom: 50px;
+    pointer-events: none;
+    z-index: 1;
+}
+
+.smart-todo-menu-item {
+    position: absolute;
+    bottom: 0;
+    right: 0;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    border: none;
+    background: white;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    opacity: 0;
+    transform: scale(0.5);
+    transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    pointer-events: auto;
+}
+
+/* 默认状态（无需求录入） */
+#smart-todo-float-ball.expanded:not(.has-requirement-action) [data-action="todo"] {
+    transform: translateY(-70px) scale(1);
+    opacity: 1;
+    background: #FF6B6B;
+}
+
+#smart-todo-float-ball.expanded:not(.has-requirement-action) [data-action="note"] {
+    transform: translateY(-50px) translateX(-50px) scale(1);
+    opacity: 1;
+    background: #4ECDC4;
+}
+
+/* 有需求录入时的状态 (三按钮扇形布局) */
+#smart-todo-float-ball.expanded.has-requirement-action [data-action="requirement"] {
+    transform: translateY(-85px) scale(1);
+    opacity: 1;
+    background: #6c5ce7;
+    color: white;
+}
+
+#smart-todo-float-ball.expanded.has-requirement-action [data-action="todo"] {
+    transform: translateY(-60px) translateX(-60px) scale(1);
+    opacity: 1;
+    background: #FF6B6B;
+}
+
+#smart-todo-float-ball.expanded.has-requirement-action [data-action="note"] {
+    transform: translateX(-85px) scale(1);
+    opacity: 1;
+    background: #4ECDC4;
+}
+
+.smart-todo-menu-item span {
+    font-size: 20px;
+}
+
+.smart-todo-menu-item:hover {
+    transform: scale(1.1) !important;
+}
+
+/* 针对特定悬停状态的调整 */
+#smart-todo-float-ball.expanded:not(.has-requirement-action) [data-action="todo"]:hover {
+    transform: translateY(-70px) scale(1.1) !important;
+}
+
+#smart-todo-float-ball.expanded:not(.has-requirement-action) [data-action="note"]:hover {
+    transform: translateY(-50px) translateX(-50px) scale(1.1) !important;
+}
+
+#smart-todo-float-ball.expanded.has-requirement-action [data-action="requirement"]:hover {
+    transform: translateY(-85px) scale(1.1) !important;
+}
+
+#smart-todo-float-ball.expanded.has-requirement-action [data-action="todo"]:hover {
+    transform: translateY(-60px) translateX(-60px) scale(1.1) !important;
+}
+
+#smart-todo-float-ball.expanded.has-requirement-action [data-action="note"]:hover {
+    transform: translateX(-85px) scale(1.1) !important;
+}
+
+@keyframes smartTodoFadeIn {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+.smart-todo-modal {
+    width: 90%;
+    max-width: 400px;
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 16px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+    overflow: hidden;
+    animation: smartTodoSlideUp 0.3s ease;
+}
+
+@keyframes smartTodoSlideUp {
+    from {
+        opacity: 0;
+        transform: translateY(20px) scale(0.95);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+.smart-todo-modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 16px 20px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.smart-todo-modal-header h3 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    color: white;
+}
+
+.smart-todo-modal-close {
+    width: 32px;
+    height: 32px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.5);
+    font-size: 24px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s ease;
+}
+
+.smart-todo-modal-close:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: white;
+}
+
+.smart-todo-modal-body {
+    padding: 20px;
+}
+
+.smart-todo-form-group {
+    margin-bottom: 16px;
+}
+
+.smart-todo-form-group label {
+    display: block;
+    font-size: 12px;
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.7);
+    margin-bottom: 6px;
+}
+
+.smart-todo-form-group input {
+    width: 100%;
+    padding: 10px 14px;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.08);
+    color: white;
+    font-size: 14px;
+    font-family: inherit;
+    outline: none;
+    transition: all 0.2s ease;
+    box-sizing: border-box;
+}
+
+.smart-todo-form-group input:focus {
+    border-color: #667eea;
+    box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.2);
+}
+
+.smart-todo-form-group input[readonly] {
+    background: rgba(255, 255, 255, 0.04);
+    color: rgba(255, 255, 255, 0.5);
+}
+
+.smart-todo-form-group input::placeholder {
+    color: rgba(255, 255, 255, 0.3);
+}
+
+.smart-todo-warning {
+    padding: 12px;
+    background: rgba(255, 193, 7, 0.15);
+    border: 1px solid rgba(255, 193, 7, 0.3);
+    border-radius: 8px;
+    color: #ffc107;
+    font-size: 13px;
+}
+
+.smart-todo-modal-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 16px 20px;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.smart-todo-btn {
+    padding: 10px 20px;
+    border: none;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.smart-todo-btn-secondary {
+    background: rgba(255, 255, 255, 0.1);
+    color: white;
+}
+
+.smart-todo-btn-secondary:hover {
+    background: rgba(255, 255, 255, 0.15);
+}
+
+.smart-todo-btn-primary {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+}
+
+.smart-todo-btn-primary:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px rgba(102, 126, 234, 0.4);
+}
+
+/* 成功提示 */
+.smart-todo-toast {
+    position: fixed;
+    bottom: 100px;
+    right: 24px;
+    padding: 12px 20px;
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    border-radius: 10px;
+    color: white;
+    font-size: 14px;
+    font-weight: 500;
+    box-shadow: 0 4px 20px rgba(16, 185, 129, 0.4);
+    transform: translateY(20px);
+    opacity: 0;
+    transition: all 0.3s ease;
+    z-index: 2147483647;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Microsoft YaHei', sans-serif;
+}
+
+.smart-todo-toast.show {
+    transform: translateY(0);
+    opacity: 1;
+}
+
+.smart-todo-toast-error {
+    background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+    box-shadow: 0 4px 20px rgba(239, 68, 68, 0.4);
+}
+
+/* 文本选择按钮 */
+#smart-todo-text-selection {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Microsoft YaHei', sans-serif;
+    animation: smartTodoPopIn 0.2s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+}
+
+@keyframes smartTodoPopIn {
+    from {
+        opacity: 0;
+        transform: translateX(-50%) scale(0.8);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateX(-50%) scale(1);
+    }
+}
+
+.smart-todo-selection-btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    border-radius: 20px;
+    box-shadow: 0 4px 16px rgba(102, 126, 234, 0.4), 0 2px 8px rgba(0, 0, 0, 0.2);
+    cursor: pointer;
+    transition: all 0.2s ease;
+    white-space: nowrap;
+}
+
+.smart-todo-selection-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(102, 126, 234, 0.5), 0 4px 12px rgba(0, 0, 0, 0.25);
+}
+
+.smart-todo-selection-btn:active {
+    transform: translateY(0);
+}
+
+.smart-todo-selection-icon {
+    font-size: 16px;
+    flex-shrink: 0;
+}
+
+.smart-todo-selection-text {
+    color: white;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+/* 全局悬浮球 */
+#smart-todo-float-ball {
+    position: fixed;
+    bottom: 40px;
+    right: 40px;
+    z-index: 2147483647;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Microsoft YaHei', sans-serif;
+}
+
+.smart-todo-ball-content {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    box-shadow: 0 4px 20px rgba(102, 126, 234, 0.4), 0 8px 32px rgba(0, 0, 0, 0.2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    position: relative;
+    z-index: 2;
+}
+
+.smart-todo-ball-content:hover {
+    transform: scale(1.1) rotate(10deg);
+}
+
+.smart-todo-ball-icon {
+    font-size: 24px;
+    transition: all 0.3s ease;
+}
+
+#smart-todo-float-ball.expanded .smart-todo-ball-icon {
+    transform: rotate(45deg);
+}
+
+.smart-todo-ball-menu {
+    position: absolute;
+    bottom: 10px;
+    right: 10px;
+    padding-bottom: 50px;
+    pointer-events: none;
+    z-index: 1;
+}
+
+.smart-todo-menu-item {
+    position: absolute;
+    bottom: 0;
+    right: 0;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    border: none;
+    background: white;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    opacity: 0;
+    transform: scale(0.5);
+    transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    pointer-events: auto;
+}
+
+#smart-todo-float-ball.expanded .smart-todo-menu-item:nth-child(1) {
+    transform: translateY(-70px) scale(1);
+    opacity: 1;
+    background: #FF6B6B;
+}
+
+#smart-todo-float-ball.expanded .smart-todo-menu-item:nth-child(2) {
+    transform: translateY(-50px) translateX(-50px) scale(1);
+    opacity: 1;
+    background: #4ECDC4;
+}
+
+.smart-todo-menu-item span {
+    font-size: 20px;
+}
+
+.smart-todo-menu-item:hover {
+    transform: scale(1.1) !important;
+}
+
+#smart-todo-float-ball.expanded .smart-todo-menu-item:nth-child(1):hover {
+    transform: translateY(-70px) scale(1.1) !important;
+}
+
+#smart-todo-float-ball.expanded .smart-todo-menu-item:nth-child(2):hover {
+    transform: translateY(-50px) translateX(-50px) scale(1.1) !important;
+}
+
+/* 快捷时间按钮 */
+.smart-todo-shortcuts {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 8px;
+}
+
+.smart-todo-shortcuts button {
+    padding: 6px 12px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 20px;
+    background: rgba(255, 255, 255, 0.05);
+    color: rgba(255, 255, 255, 0.8);
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.smart-todo-shortcuts button:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: white;
+    border-color: rgba(255, 255, 255, 0.3);
+}
+
+.smart-todo-form-group textarea {
+    width: 100%;
+    padding: 10px 14px;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.08);
+    color: white;
+    font-size: 14px;
+    font-family: inherit;
+    outline: none;
+    transition: all 0.2s ease;
+    box-sizing: border-box;
+    resize: vertical;
+}
+
+.smart-todo-form-group textarea:focus {
+    border-color: #667eea;
+    box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.2);
+}

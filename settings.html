@@ -1,0 +1,656 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能待办管理 - 设置</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            --primary-color: #667eea;
+            --bg-dark: #0f0c29;
+            --bg-dark-mid: #302b63;
+            --bg-dark-light: #24243e;
+            --card-bg: rgba(255, 255, 255, 0.08);
+            --card-border: rgba(255, 255, 255, 0.1);
+            --text-primary: #ffffff;
+            --text-secondary: rgba(255, 255, 255, 0.7);
+            --text-muted: rgba(255, 255, 255, 0.5);
+            --danger: #ff6b6b;
+            --success: #10b981;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(135deg, var(--bg-dark) 0%, var(--bg-dark-mid) 50%, var(--bg-dark-light) 100%);
+            min-height: 100vh;
+            color: var(--text-primary);
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 40px 20px;
+        }
+
+        .header {
+            margin-bottom: 40px;
+        }
+
+        .header h1 {
+            font-size: 28px;
+            font-weight: 700;
+            background: var(--primary-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 8px;
+        }
+
+        .header p {
+            color: var(--text-secondary);
+            font-size: 14px;
+        }
+
+        .section {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 16px;
+            padding: 24px;
+            margin-bottom: 24px;
+            backdrop-filter: blur(12px);
+        }
+
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .section-title {
+            font-size: 18px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .section-title-icon {
+            font-size: 20px;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-primary {
+            background: var(--primary-gradient);
+            color: white;
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 16px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: var(--card-bg);
+            color: var(--text-primary);
+            border: 1px solid var(--card-border);
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.12);
+        }
+
+        .btn-danger {
+            background: var(--danger);
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #e55555;
+        }
+
+        .btn-sm {
+            padding: 6px 12px;
+            font-size: 13px;
+        }
+
+        /* 规则列表 */
+        .rules-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .rule-card {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--card-border);
+            border-radius: 12px;
+            padding: 16px;
+            transition: all 0.2s ease;
+        }
+
+        .rule-card:hover {
+            background: rgba(255, 255, 255, 0.08);
+        }
+
+        .rule-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 12px;
+        }
+
+        .rule-info {
+            flex: 1;
+        }
+
+        .rule-name {
+            font-size: 15px;
+            font-weight: 600;
+            margin-bottom: 4px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .rule-status {
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 500;
+        }
+
+        .rule-status.enabled {
+            background: rgba(16, 185, 129, 0.15);
+            color: var(--success);
+        }
+
+        .rule-status.disabled {
+            background: rgba(255, 255, 255, 0.1);
+            color: var(--text-muted);
+        }
+
+        .rule-url {
+            font-size: 12px;
+            color: var(--text-muted);
+            word-break: break-all;
+            font-family: 'Fira Code', monospace;
+        }
+
+        .rule-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .rule-xpath {
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid var(--card-border);
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+        }
+
+        .xpath-item {
+            font-size: 12px;
+        }
+
+        .xpath-label {
+            color: var(--text-muted);
+            margin-bottom: 4px;
+        }
+
+        .xpath-value {
+            font-family: 'Fira Code', monospace;
+            color: var(--text-secondary);
+            background: rgba(0, 0, 0, 0.2);
+            padding: 6px 10px;
+            border-radius: 6px;
+            word-break: break-all;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px;
+            color: var(--text-muted);
+        }
+
+        .empty-icon {
+            font-size: 48px;
+            margin-bottom: 16px;
+        }
+
+        /* 表单模态框 */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(4px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.25s ease;
+            z-index: 1000;
+        }
+
+        .modal-overlay.active {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .modal {
+            width: 90%;
+            max-width: 500px;
+            background: var(--bg-dark-mid);
+            border: 1px solid var(--card-border);
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+            transform: translateY(20px) scale(0.95);
+            transition: transform 0.25s ease;
+            max-height: 85vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .modal-overlay.active .modal {
+            transform: translateY(0) scale(1);
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px 24px;
+            border-bottom: 1px solid var(--card-border);
+        }
+
+        .modal-title {
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        .modal-close {
+            width: 32px;
+            height: 32px;
+            border: none;
+            border-radius: 8px;
+            background: transparent;
+            color: var(--text-muted);
+            font-size: 20px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-close:hover {
+            background: var(--card-bg);
+            color: var(--text-primary);
+        }
+
+        .modal-body {
+            padding: 24px;
+            overflow-y: auto;
+            flex: 1;
+        }
+
+        .modal-footer {
+            display: flex;
+            justify-content: flex-end;
+            gap: 12px;
+            padding: 20px 24px;
+            border-top: 1px solid var(--card-border);
+        }
+
+        /* 表单样式 */
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-label {
+            display: block;
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+        }
+
+        .form-hint {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-top: 6px;
+        }
+
+        .form-input,
+        .form-textarea {
+            width: 100%;
+            padding: 12px 14px;
+            border: 1px solid var(--card-border);
+            border-radius: 8px;
+            background: var(--card-bg);
+            color: var(--text-primary);
+            font-size: 14px;
+            font-family: inherit;
+            outline: none;
+            transition: all 0.2s ease;
+        }
+
+        .form-input:focus,
+        .form-textarea:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.15);
+        }
+
+        .form-input::placeholder,
+        .form-textarea::placeholder {
+            color: var(--text-muted);
+        }
+
+        .form-input.mono {
+            font-family: 'Fira Code', monospace;
+            font-size: 13px;
+        }
+
+        .toggle-group {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .toggle-switch {
+            position: relative;
+            width: 48px;
+            height: 26px;
+        }
+
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .toggle-slider {
+            position: absolute;
+            cursor: pointer;
+            inset: 0;
+            background: var(--card-bg);
+            border-radius: 26px;
+            transition: all 0.2s ease;
+        }
+
+        .toggle-slider::before {
+            content: '';
+            position: absolute;
+            height: 20px;
+            width: 20px;
+            left: 3px;
+            bottom: 3px;
+            background: var(--text-muted);
+            border-radius: 50%;
+            transition: all 0.2s ease;
+        }
+
+        .toggle-switch input:checked+.toggle-slider {
+            background: var(--primary-gradient);
+        }
+
+        .toggle-switch input:checked+.toggle-slider::before {
+            transform: translateX(22px);
+            background: white;
+        }
+
+        /* 帮助信息 */
+        .help-section {
+            margin-top: 40px;
+        }
+
+        .help-card {
+            background: rgba(102, 126, 234, 0.1);
+            border: 1px solid rgba(102, 126, 234, 0.2);
+            border-radius: 12px;
+            padding: 20px;
+        }
+
+        .help-title {
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .help-content {
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+
+        .help-content ul {
+            margin-left: 20px;
+            margin-top: 8px;
+        }
+
+        .help-content li {
+            margin-bottom: 6px;
+        }
+
+        .help-content code {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: 'Fira Code', monospace;
+            font-size: 12px;
+        }
+
+        /* Toast */
+        .toast {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            padding: 14px 24px;
+            background: var(--success);
+            border-radius: 10px;
+            color: white;
+            font-size: 14px;
+            font-weight: 500;
+            box-shadow: 0 4px 20px rgba(16, 185, 129, 0.4);
+            transform: translateY(20px);
+            opacity: 0;
+            transition: all 0.3s ease;
+            z-index: 1001;
+        }
+
+        .toast.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        .toast.error {
+            background: var(--danger);
+            box-shadow: 0 4px 20px rgba(255, 107, 107, 0.4);
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <header class="header">
+            <h1>⚙️ 设置</h1>
+            <p>配置智能录入规则，从工作页面自动提取需求信息</p>
+        </header>
+
+        <section class="section">
+            <div class="section-header">
+                <h2 class="section-title">
+                    <span class="section-title-icon">⚙️</span>
+                    通用设置
+                </h2>
+            </div>
+
+            <div class="form-group">
+                <div class="toggle-group">
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="autoUpdateToggle">
+                        <span class="toggle-slider"></span>
+                    </label>
+                    <div>
+                        <label class="form-label" style="margin-bottom: 4px;">自动更新已录入需求</label>
+                        <p class="form-hint" style="margin-top: 0;">开启后，访问已录入需求的页面时，如果检测到内容变化会自动静默更新，无需手动点击</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-group" style="padding-top: 16px; border-top: 1px solid var(--card-border);">
+                <label class="form-label" style="margin-bottom: 8px;">调试功能</label>
+                <button class="btn btn-secondary btn-sm" id="testNotificationBtn">
+                    <span>🔔</span> 发送测试通知
+                </button>
+                <p class="form-hint">发送一条测试通知以验证系统权限和设置</p>
+            </div>
+        </section>
+        <section class="section">
+            <div class="section-header">
+                <h2 class="section-title">
+                    <span class="section-title-icon">🤖</span>
+                    XPath 录入规则
+                </h2>
+                <button class="btn btn-primary" id="addRuleBtn">
+                    <span>+</span> 添加规则
+                </button>
+            </div>
+
+            <div class="rules-list" id="rulesList">
+                <!-- 动态渲染 -->
+            </div>
+
+            <div class="empty-state" id="emptyState" style="display: none;">
+                <div class="empty-icon">📋</div>
+                <p>还没有配置录入规则</p>
+                <p style="margin-top: 8px; font-size: 13px;">点击上方"添加规则"按钮来配置你的第一个智能录入规则</p>
+            </div>
+        </section>
+
+        <section class="help-section">
+            <div class="help-card">
+                <h3 class="help-title">
+                    <span>💡</span> 如何配置XPath规则
+                </h3>
+                <div class="help-content">
+                    <p>XPath规则用于从网页中自动提取信息。以下是配置步骤：</p>
+                    <ul>
+                        <li><strong>规则名称</strong>：为规则起一个描述性的名称，如"SendPM需求页"</li>
+                        <li><strong>URL匹配模式</strong>：使用通配符<code>*</code>匹配URL，如<code>*://sendpm.sendinfo.nb/*/requirement/detail*</code>
+                        </li>
+                        <li><strong>标题XPath</strong>：用于提取需求标题的XPath表达式</li>
+                        <li><strong>上线目标XPath</strong>：用于提取上线日期的XPath表达式</li>
+                    </ul>
+                    <p style="margin-top: 12px;"><strong>获取XPath的方法：</strong></p>
+                    <ul>
+                        <li>在Chrome中打开目标页面</li>
+                        <li>右键点击要提取的元素，选择"检查"</li>
+                        <li>在开发者工具中，右键点击高亮的元素</li>
+                        <li>选择 Copy → Copy XPath</li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <!-- 添加/编辑规则模态框 -->
+    <div class="modal-overlay" id="modalOverlay">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 class="modal-title" id="modalTitle">添加规则</h2>
+                <button class="modal-close" id="modalClose">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">规则名称 *</label>
+                    <input type="text" class="form-input" id="ruleName" placeholder="例如：SendPM需求页">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">URL匹配模式 *</label>
+                    <input type="text" class="form-input mono" id="ruleUrlPattern"
+                        placeholder="例如：*://sendpm.sendinfo.nb/*/requirement/detail*">
+                    <p class="form-hint">使用 * 作为通配符匹配任意字符</p>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">需求标题 XPath</label>
+                    <input type="text" class="form-input mono" id="ruleTitleXpath"
+                        placeholder="例如：//h1[@class='title']/text()">
+                    <p class="form-hint">用于提取需求标题的XPath表达式</p>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">上线目标 XPath</label>
+                    <input type="text" class="form-input mono" id="ruleTargetDateXpath"
+                        placeholder="例如：//span[@class='target-date']/text()">
+                    <p class="form-hint">用于提取上线目标日期的XPath表达式</p>
+                </div>
+                <div class="form-group">
+                    <div class="toggle-group">
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="ruleEnabled" checked>
+                            <span class="toggle-slider"></span>
+                        </label>
+                        <label class="form-label" style="margin-bottom: 0;">启用此规则</label>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" id="modalCancel">取消</button>
+                <button class="btn btn-primary" id="modalSave">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 删除确认模态框 -->
+    <div class="modal-overlay" id="deleteModalOverlay">
+        <div class="modal" style="max-width: 400px;">
+            <div class="modal-header">
+                <h2 class="modal-title">确认删除</h2>
+                <button class="modal-close" id="deleteModalClose">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p style="text-align: center; color: var(--text-secondary);">确定要删除这条规则吗？此操作无法撤销。</p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" id="deleteCancel">取消</button>
+                <button class="btn btn-danger" id="deleteConfirm">删除</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script src="settings.js"></script>
+</body>
+
+</html>

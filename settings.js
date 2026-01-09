@@ -1,0 +1,352 @@
+/* =========================================
+   智能待办管理 - 设置页面脚本
+   ========================================= */
+
+class SettingsManager {
+    constructor() {
+        this.rules = [];
+        this.editingRuleId = null;
+        this.deleteTargetId = null;
+
+        this.init();
+    }
+
+    async init() {
+        await this.loadRules();
+        await this.loadSettings();
+        this.bindEvents();
+        this.render();
+    }
+
+    async loadSettings() {
+        return new Promise((resolve) => {
+            chrome.storage.local.get('settings', (result) => {
+                const settings = result.settings || { autoUpdate: false };
+                const toggle = document.getElementById('autoUpdateToggle');
+                if (toggle) {
+                    toggle.checked = settings.autoUpdate === true;
+                }
+                resolve();
+            });
+        });
+    }
+
+    bindSettingsEvents() {
+        // Auto Update Toggle
+        const toggle = document.getElementById('autoUpdateToggle');
+        if (toggle) {
+            toggle.addEventListener('change', async (e) => {
+                const result = await chrome.storage.local.get('settings');
+                const settings = result.settings || {};
+                settings.autoUpdate = e.target.checked;
+                await chrome.storage.local.set({ settings });
+                this.showToast('设置已保存');
+            });
+        }
+
+        // Test Notification Button
+        const testBtn = document.getElementById('testNotificationBtn');
+        if (testBtn) {
+            testBtn.addEventListener('click', () => {
+                chrome.runtime.sendMessage({
+                    action: 'testNotification',
+                    data: {
+                        title: '测试提醒',
+                        message: '这是一个测试通知，如果你能看到它，说明通知功能正常。'
+                    }
+                });
+                this.showToast('已发送测试通知');
+            });
+        }
+    }
+
+    // 默认SendPM规则
+    defaultRule = {
+        id: 'default-sendpm',
+        name: 'SendPM需求页（默认）',
+        urlPattern: '*://sendpm.sendinfo.nb/*/requirement/detail*',
+        extractRules: {
+            title: '/html/body/div[1]/div[2]/div[2]/div/div[1]/div/div[1]/h2',
+            targetDate: '/html/body/div[1]/div[2]/div[2]/div/div[1]/div/div[1]/div[4]/span',
+            status: '/html/body/div[1]/div[2]/div[2]/div/div[1]/div/div[1]/div[1]/span'
+        },
+        enabled: true,
+        isDefault: true
+    };
+
+    async loadRules() {
+        return new Promise((resolve) => {
+            chrome.storage.local.get('xpathRules', (result) => {
+                let rules = result.xpathRules || [];
+
+                // 检查是否已有默认规则
+                const defaultRuleIndex = rules.findIndex(r => r.id === 'default-sendpm' || r.isDefault);
+
+                if (defaultRuleIndex === -1) {
+                    // 如果没有默认规则，添加到列表开头
+                    rules = [this.defaultRule, ...rules];
+                } else {
+                    // 更新默认规则的extractRules以确保包含最新字段（如status）
+                    rules[defaultRuleIndex] = {
+                        ...rules[defaultRuleIndex],
+                        extractRules: this.defaultRule.extractRules
+                    };
+                }
+
+                // 保存到存储
+                chrome.storage.local.set({ xpathRules: rules });
+
+                this.rules = rules;
+                resolve();
+            });
+        });
+    }
+
+    async saveRules() {
+        return new Promise((resolve) => {
+            chrome.storage.local.set({ xpathRules: this.rules }, () => {
+                resolve();
+            });
+        });
+    }
+
+    bindEvents() {
+        this.bindSettingsEvents();
+
+        // 添加规则按钮
+        document.getElementById('addRuleBtn').addEventListener('click', () => {
+            this.openModal();
+        });
+
+        // 模态框事件
+        document.getElementById('modalClose').addEventListener('click', () => this.closeModal());
+        document.getElementById('modalCancel').addEventListener('click', () => this.closeModal());
+        document.getElementById('modalSave').addEventListener('click', () => this.saveRule());
+        document.getElementById('modalOverlay').addEventListener('click', (e) => {
+            if (e.target.id === 'modalOverlay') this.closeModal();
+        });
+
+        // 删除确认模态框事件
+        document.getElementById('deleteModalClose').addEventListener('click', () => this.closeDeleteModal());
+        document.getElementById('deleteCancel').addEventListener('click', () => this.closeDeleteModal());
+        document.getElementById('deleteConfirm').addEventListener('click', () => this.confirmDelete());
+        document.getElementById('deleteModalOverlay').addEventListener('click', (e) => {
+            if (e.target.id === 'deleteModalOverlay') this.closeDeleteModal();
+        });
+
+        // 键盘快捷键
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                this.closeModal();
+                this.closeDeleteModal();
+            }
+        });
+    }
+
+    render() {
+        const list = document.getElementById('rulesList');
+        const empty = document.getElementById('emptyState');
+
+        if (this.rules.length === 0) {
+            list.innerHTML = '';
+            empty.style.display = 'block';
+        } else {
+            empty.style.display = 'none';
+            list.innerHTML = this.rules.map(rule => this.renderRuleCard(rule)).join('');
+            this.bindRuleEvents();
+        }
+    }
+
+    renderRuleCard(rule) {
+        return `
+      <div class="rule-card" data-id="${rule.id}">
+        <div class="rule-header">
+          <div class="rule-info">
+            <div class="rule-name">
+              ${this.escapeHtml(rule.name)}
+              <span class="rule-status ${rule.enabled ? 'enabled' : 'disabled'}">
+                ${rule.enabled ? '已启用' : '已禁用'}
+              </span>
+            </div>
+            <div class="rule-url">${this.escapeHtml(rule.urlPattern)}</div>
+          </div>
+          <div class="rule-actions">
+            <button class="btn btn-secondary btn-sm toggle-btn" data-id="${rule.id}">
+              ${rule.enabled ? '禁用' : '启用'}
+            </button>
+            <button class="btn btn-secondary btn-sm edit-btn" data-id="${rule.id}">编辑</button>
+            <button class="btn btn-danger btn-sm delete-btn" data-id="${rule.id}">删除</button>
+          </div>
+        </div>
+        <div class="rule-xpath">
+          <div class="xpath-item">
+            <div class="xpath-label">标题 XPath</div>
+            <div class="xpath-value">${this.escapeHtml(rule.extractRules?.title || '未配置')}</div>
+          </div>
+          <div class="xpath-item">
+            <div class="xpath-label">状态 XPath</div>
+            <div class="xpath-value">${this.escapeHtml(rule.extractRules?.status || '未配置')}</div>
+          </div>
+          <div class="xpath-item">
+            <div class="xpath-label">上线目标 XPath</div>
+            <div class="xpath-value">${this.escapeHtml(rule.extractRules?.targetDate || '未配置')}</div>
+          </div>
+        </div>
+      </div>
+    `;
+    }
+
+    bindRuleEvents() {
+        // 切换启用状态
+        document.querySelectorAll('.toggle-btn').forEach(btn => {
+            btn.addEventListener('click', () => this.toggleRule(btn.dataset.id));
+        });
+
+        // 编辑按钮
+        document.querySelectorAll('.edit-btn').forEach(btn => {
+            btn.addEventListener('click', () => this.openModal(btn.dataset.id));
+        });
+
+        // 删除按钮
+        document.querySelectorAll('.delete-btn').forEach(btn => {
+            btn.addEventListener('click', () => this.openDeleteModal(btn.dataset.id));
+        });
+    }
+
+    async toggleRule(id) {
+        const rule = this.rules.find(r => r.id === id);
+        if (rule) {
+            rule.enabled = !rule.enabled;
+            await this.saveRules();
+            this.render();
+            this.showToast(rule.enabled ? '规则已启用' : '规则已禁用');
+        }
+    }
+
+    openModal(ruleId = null) {
+        this.editingRuleId = ruleId;
+        const modalTitle = document.getElementById('modalTitle');
+
+        if (ruleId) {
+            const rule = this.rules.find(r => r.id === ruleId);
+            if (rule) {
+                modalTitle.textContent = '编辑规则';
+                document.getElementById('ruleName').value = rule.name || '';
+                document.getElementById('ruleUrlPattern').value = rule.urlPattern || '';
+                document.getElementById('ruleTitleXpath').value = rule.extractRules?.title || '';
+                document.getElementById('ruleTargetDateXpath').value = rule.extractRules?.targetDate || '';
+                document.getElementById('ruleEnabled').checked = rule.enabled !== false;
+            }
+        } else {
+            modalTitle.textContent = '添加规则';
+            document.getElementById('ruleName').value = '';
+            document.getElementById('ruleUrlPattern').value = '';
+            document.getElementById('ruleTitleXpath').value = '';
+            document.getElementById('ruleTargetDateXpath').value = '';
+            document.getElementById('ruleEnabled').checked = true;
+        }
+
+        document.getElementById('modalOverlay').classList.add('active');
+        document.getElementById('ruleName').focus();
+    }
+
+    closeModal() {
+        document.getElementById('modalOverlay').classList.remove('active');
+        this.editingRuleId = null;
+    }
+
+    async saveRule() {
+        const name = document.getElementById('ruleName').value.trim();
+        const urlPattern = document.getElementById('ruleUrlPattern').value.trim();
+        const titleXpath = document.getElementById('ruleTitleXpath').value.trim();
+        const targetDateXpath = document.getElementById('ruleTargetDateXpath').value.trim();
+        const enabled = document.getElementById('ruleEnabled').checked;
+
+        if (!name) {
+            this.showToast('请输入规则名称', 'error');
+            return;
+        }
+
+        if (!urlPattern) {
+            this.showToast('请输入URL匹配模式', 'error');
+            return;
+        }
+
+        const ruleData = {
+            name,
+            urlPattern,
+            extractRules: {
+                title: titleXpath,
+                targetDate: targetDateXpath
+            },
+            enabled
+        };
+
+        if (this.editingRuleId) {
+            // 更新现有规则
+            const index = this.rules.findIndex(r => r.id === this.editingRuleId);
+            if (index !== -1) {
+                this.rules[index] = { ...this.rules[index], ...ruleData };
+            }
+        } else {
+            // 添加新规则
+            const newRule = {
+                id: this.generateId(),
+                ...ruleData,
+                createdAt: new Date().toISOString()
+            };
+            this.rules.push(newRule);
+        }
+
+        await this.saveRules();
+        this.closeModal();
+        this.render();
+        this.showToast(this.editingRuleId ? '规则已更新' : '规则已添加');
+    }
+
+    openDeleteModal(id) {
+        this.deleteTargetId = id;
+        document.getElementById('deleteModalOverlay').classList.add('active');
+    }
+
+    closeDeleteModal() {
+        document.getElementById('deleteModalOverlay').classList.remove('active');
+        this.deleteTargetId = null;
+    }
+
+    async confirmDelete() {
+        if (this.deleteTargetId) {
+            this.rules = this.rules.filter(r => r.id !== this.deleteTargetId);
+            await this.saveRules();
+            this.closeDeleteModal();
+            this.render();
+            this.showToast('规则已删除');
+        }
+    }
+
+    showToast(message, type = 'success') {
+        const toast = document.getElementById('toast');
+        toast.textContent = message;
+        toast.className = 'toast' + (type === 'error' ? ' error' : '');
+        toast.classList.add('show');
+
+        setTimeout(() => {
+            toast.classList.remove('show');
+        }, 2500);
+    }
+
+    generateId() {
+        return Date.now().toString(36) + Math.random().toString(36).substr(2);
+    }
+
+    escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text || '';
+        return div.innerHTML;
+    }
+}
+
+// 初始化
+document.addEventListener('DOMContentLoaded', () => {
+    new SettingsManager();
+});
