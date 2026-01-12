@@ -5,6 +5,8 @@
 class SettingsManager {
     constructor() {
         this.rules = [];
+        this.modules = {};
+        this.parts = {};
         this.editingRuleId = null;
         this.deleteTargetId = null;
 
@@ -13,9 +15,21 @@ class SettingsManager {
 
     async init() {
         await this.loadRules();
+        await this.loadModules();
+        await this.loadParts();
         await this.loadSettings();
         this.bindEvents();
         this.render();
+    }
+
+    async loadModules() {
+        const result = await chrome.storage.local.get('modules');
+        this.modules = result.modules || {};
+    }
+
+    async loadParts() {
+        const result = await chrome.storage.local.get('parts');
+        this.parts = result.parts || {};
     }
 
     async loadSettings() {
@@ -227,27 +241,106 @@ class SettingsManager {
         this.editingRuleId = ruleId;
         const modalTitle = document.getElementById('modalTitle');
 
+        // 填充模块选择器
+        this.populateModuleSelector();
+
         if (ruleId) {
             const rule = this.rules.find(r => r.id === ruleId);
             if (rule) {
                 modalTitle.textContent = '编辑规则';
                 document.getElementById('ruleName').value = rule.name || '';
                 document.getElementById('ruleUrlPattern').value = rule.urlPattern || '';
-                document.getElementById('ruleTitleXpath').value = rule.extractRules?.title || '';
-                document.getElementById('ruleTargetDateXpath').value = rule.extractRules?.targetDate || '';
+                document.getElementById('ruleModuleId').value = rule.moduleId || '';
                 document.getElementById('ruleEnabled').checked = rule.enabled !== false;
+                document.getElementById('ruleAutoUpdate').checked = rule.autoUpdate || false;
+
+                // 渲染 Part 映射
+                if (rule.moduleId) {
+                    this.renderPartMappings(rule.moduleId, rule.partMappings || {});
+                }
             }
         } else {
             modalTitle.textContent = '添加规则';
             document.getElementById('ruleName').value = '';
             document.getElementById('ruleUrlPattern').value = '';
-            document.getElementById('ruleTitleXpath').value = '';
-            document.getElementById('ruleTargetDateXpath').value = '';
+            document.getElementById('ruleModuleId').value = '';
             document.getElementById('ruleEnabled').checked = true;
+            document.getElementById('ruleAutoUpdate').checked = false;
+            document.getElementById('partMappingsSection').style.display = 'none';
         }
+
+        // 绑定模块选择变化事件
+        document.getElementById('ruleModuleId').addEventListener('change', (e) => {
+            const moduleId = e.target.value;
+            if (moduleId) {
+                this.renderPartMappings(moduleId, {});
+            } else {
+                document.getElementById('partMappingsSection').style.display = 'none';
+            }
+        });
 
         document.getElementById('modalOverlay').classList.add('active');
         document.getElementById('ruleName').focus();
+    }
+
+    populateModuleSelector() {
+        const select = document.getElementById('ruleModuleId');
+        const modulesArray = Object.values(this.modules);
+
+        select.innerHTML = '<option value="">-- 选择模块 --</option>' +
+            modulesArray.map(module => `
+                <option value="${module.id}">${module.icon} ${module.name}</option>
+            `).join('');
+    }
+
+    renderPartMappings(moduleId, existingMappings = {}) {
+        const module = this.modules[moduleId];
+        if (!module) return;
+
+        const container = document.getElementById('partMappingsContainer');
+        const section = document.getElementById('partMappingsSection');
+
+        section.style.display = 'block';
+
+        container.innerHTML = module.parts.map(partId => {
+            const part = this.parts[partId];
+            if (!part) return '';
+
+            const mapping = existingMappings[partId] || { xpath: '', fallback: '' };
+
+            return `
+                <div class="part-mapping" style="margin-bottom: 16px; padding: 12px; background: rgba(255,255,255,0.05); border-radius: 8px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                        <strong style="color: white;">${part.label}</strong>
+                        <span style="color: rgba(255,255,255,0.5); font-size: 12px;">${part.type}</span>
+                    </div>
+                    <div style="margin-bottom: 8px;">
+                        <label style="display: block; color: rgba(255,255,255,0.7); font-size: 13px; margin-bottom: 4px;">XPath 表达式</label>
+                        <div style="display: flex; gap: 8px;">
+                            <input type="text" class="form-input mono" data-part-id="${partId}" data-field="xpath" value="${mapping.xpath || ''}" placeholder="//div[@class='title']" style="flex: 1;">
+                            <button type="button" class="btn btn-secondary btn-sm xpath-picker" data-part-id="${partId}" style="white-space: nowrap;">🎯 选择</button>
+                        </div>
+                    </div>
+                    <div>
+                        <label style="display: block; color: rgba(255,255,255,0.7); font-size: 13px; margin-bottom: 4px;">备用 XPath（可选）</label>
+                        <input type="text" class="form-input mono" data-part-id="${partId}" data-field="fallback" value="${mapping.fallback || ''}" placeholder="//title">
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        // 绑定 XPath 选择器按钮事件
+        container.querySelectorAll('.xpath-picker').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const partId = btn.dataset.partId;
+                this.launchXPathPicker(partId);
+            });
+        });
+    }
+
+    launchXPathPicker(partId) {
+        // TODO: 实现 XPath 可视化选择器
+        alert(`XPath 可视化选择器功能开发中...\n\n当前选择字段: ${this.parts[partId]?.label}`);
     }
 
     closeModal() {
@@ -258,9 +351,9 @@ class SettingsManager {
     async saveRule() {
         const name = document.getElementById('ruleName').value.trim();
         const urlPattern = document.getElementById('ruleUrlPattern').value.trim();
-        const titleXpath = document.getElementById('ruleTitleXpath').value.trim();
-        const targetDateXpath = document.getElementById('ruleTargetDateXpath').value.trim();
+        const moduleId = document.getElementById('ruleModuleId').value;
         const enabled = document.getElementById('ruleEnabled').checked;
+        const autoUpdate = document.getElementById('ruleAutoUpdate').checked;
 
         if (!name) {
             this.showToast('请输入规则名称', 'error');
@@ -272,14 +365,37 @@ class SettingsManager {
             return;
         }
 
+        if (!moduleId) {
+            this.showToast('请选择目标模块', 'error');
+            return;
+        }
+
+        // 收集 Part 映射
+        const partMappings = {};
+        const module = this.modules[moduleId];
+
+        module.parts.forEach(partId => {
+            const xpathInput = document.querySelector(`input[data-part-id="${partId}"][data-field="xpath"]`);
+            const fallbackInput = document.querySelector(`input[data-part-id="${partId}"][data-field="fallback"]`);
+
+            if (xpathInput && xpathInput.value.trim()) {
+                partMappings[partId] = {
+                    xpath: xpathInput.value.trim()
+                };
+
+                if (fallbackInput && fallbackInput.value.trim()) {
+                    partMappings[partId].fallback = fallbackInput.value.trim();
+                }
+            }
+        });
+
         const ruleData = {
             name,
             urlPattern,
-            extractRules: {
-                title: titleXpath,
-                targetDate: targetDateXpath
-            },
-            enabled
+            moduleId,
+            partMappings,
+            enabled,
+            autoUpdate
         };
 
         if (this.editingRuleId) {
