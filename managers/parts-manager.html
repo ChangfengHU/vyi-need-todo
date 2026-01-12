@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Part 管理 - 智能待办</title>
+    <link rel="stylesheet" href="../styles.css">
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            color: white;
+            font-size: 28px;
+            margin: 0;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 16px rgba(102, 126, 234, 0.4);
+        }
+
+        .parts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 20px;
+        }
+
+        .part-card {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 20px;
+            transition: all 0.2s ease;
+        }
+
+        .part-card:hover {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: rgba(255, 255, 255, 0.2);
+        }
+
+        .part-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: start;
+            margin-bottom: 12px;
+        }
+
+        .part-title {
+            color: white;
+            font-size: 18px;
+            font-weight: 600;
+            margin: 0;
+        }
+
+        .part-type {
+            display: inline-block;
+            padding: 4px 12px;
+            background: rgba(102, 126, 234, 0.2);
+            border-radius: 12px;
+            color: #8fa3ff;
+            font-size: 12px;
+            margin-top: 8px;
+        }
+
+        .part-meta {
+            color: rgba(255, 255, 255, 0.6);
+            font-size: 13px;
+            margin: 8px 0;
+        }
+
+        .part-references {
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .part-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .btn-small {
+            padding: 6px 12px;
+            font-size: 12px;
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+        }
+
+        .btn-danger {
+            background: rgba(239, 68, 68, 0.2);
+            color: #ff6b6b;
+        }
+
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(4px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+
+        .modal {
+            width: 90%;
+            max-width: 600px;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+            max-height: 90vh;
+            overflow: auto;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .modal-header h2 {
+            color: white;
+            margin: 0;
+            font-size: 20px;
+        }
+
+        .modal-body {
+            padding: 20px;
+        }
+
+        .form-group {
+            margin-bottom: 16px;
+        }
+
+        .form-group label {
+            display: block;
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 13px;
+            margin-bottom: 6px;
+        }
+
+        .form-group input,
+        .form-group select,
+        .form-group textarea {
+            width: 100%;
+            padding: 10px 14px;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.08);
+            color: white;
+            font-size: 14px;
+            box-sizing: border-box;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.2);
+        }
+
+        .checkbox-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .checkbox-group input[type="checkbox"] {
+            width: auto;
+        }
+
+        .options-list {
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 8px;
+            padding: 12px;
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .option-item {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+
+        .option-item input {
+            flex: 1;
+        }
+
+        .close-btn {
+            background: transparent;
+            border: none;
+            color: rgba(255, 255, 255, 0.5);
+            font-size: 24px;
+            cursor: pointer;
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            transition: all 0.2s ease;
+        }
+
+        .close-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+        }
+
+        .modal-footer {
+            display: flex;
+            justify-content: flex-end;
+            gap: 12px;
+            padding: 20px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: rgba(255, 255, 255, 0.5);
+        }
+
+        .empty-state-icon {
+            font-size: 64px;
+            margin-bottom: 16px;
+        }
+
+        .reference-badge {
+            display: inline-block;
+            padding: 4px 8px;
+            background: rgba(76, 205, 196, 0.2);
+            border-radius: 8px;
+            color: #4ECDC4;
+            font-size: 11px;
+            margin-right: 4px;
+            margin-bottom: 4px;
+        }
+
+        .config-section {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+            padding: 16px;
+            margin-top: 12px;
+        }
+
+        .config-section h4 {
+            color: white;
+            font-size: 14px;
+            margin: 0 0 12px 0;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📦 Part 管理</h1>
+            <button class="btn btn-primary" onclick="showAddPartModal()">➕ 新增 Part</button>
+        </div>
+
+        <div id="partsContainer" class="parts-grid">
+            <!-- Parts will be rendered here -->
+        </div>
+    </div>
+
+    <!-- Part 编辑/新增模态框 -->
+    <div id="partModal" class="modal-overlay" style="display: none;">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 id="modalTitle">新增 Part</h2>
+                <button class="close-btn" onclick="closePartModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="partForm">
+                    <div class="form-group">
+                        <label>Part ID *</label>
+                        <input type="text" id="partId" required placeholder="例如: customField">
+                    </div>
+
+                    <div class="form-group">
+                        <label>显示名称 *</label>
+                        <input type="text" id="partLabel" required placeholder="例如: 自定义字段">
+                    </div>
+
+                    <div class="form-group">
+                        <label>类型 *</label>
+                        <select id="partType" required onchange="handleTypeChange()">
+                            <option value="text">文本（单行）</option>
+                            <option value="textarea">文本域（多行）</option>
+                            <option value="date">日期</option>
+                            <option value="datetime">日期时间</option>
+                            <option value="select">下拉选择</option>
+                            <option value="multiselect">多选</option>
+                            <option value="number">数字</option>
+                            <option value="url">URL</option>
+                            <option value="module-reference">模块引用</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group checkbox-group">
+                        <input type="checkbox" id="partRequired">
+                        <label for="partRequired">必填</label>
+                    </div>
+
+                    <div class="form-group" id="placeholderGroup">
+                        <label>占位符</label>
+                        <input type="text" id="partPlaceholder" placeholder="请输入占位符文本">
+                    </div>
+
+                    <div class="form-group" id="defaultValueGroup">
+                        <label>默认值</label>
+                        <input type="text" id="partDefaultValue">
+                    </div>
+
+                    <!-- 选择/多选的选项配置 -->
+                    <div id="optionsSection" class="config-section" style="display: none;">
+                        <h4>选项配置</h4>
+                        <div id="optionsList" class="options-list"></div>
+                        <button type="button" class="btn btn-small btn-secondary" onclick="addOption()">➕ 添加选项</button>
+                    </div>
+
+                    <!-- Module-Reference 配置 -->
+                    <div id="moduleRefSection" class="config-section" style="display: none;">
+                        <h4>模块引用配置</h4>
+                        <div class="form-group">
+                            <label>目标模块</label>
+                            <select id="targetModuleId"></select>
+                        </div>
+                        <div class="form-group checkbox-group">
+                            <input type="checkbox" id="allowMultiple">
+                            <label for="allowMultiple">允许多选</label>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closePartModal()">取消</button>
+                <button class="btn btn-primary" onclick="savePart()">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="../storage/modular-storage.js"></script>
+    <script src="parts-manager.js"></script>
+</body>
+
+</html>
