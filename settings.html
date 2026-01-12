@@ -547,28 +547,24 @@
             </div>
 
             <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px;">
-                <a href="managers/parts-manager.html" target="_blank" style="text-decoration: none;">
-                    <div
-                        style="background: rgba(102, 126, 234, 0.1); border: 1px solid rgba(102, 126, 234, 0.3); border-radius: 12px; padding: 20px; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; gap: 16px;">
-                        <div style="font-size: 40px;">📦</div>
-                        <div>
-                            <div style="font-size: 16px; font-weight: 600; color: white; margin-bottom: 4px;">Part 管理
-                            </div>
-                            <div style="font-size: 13px; color: rgba(255, 255, 255, 0.6);">配置字段定义和类型</div>
+                <div onclick="openPartsManager()"
+                    style="background: rgba(102, 126, 234, 0.1); border: 1px solid rgba(102, 126, 234, 0.3); border-radius: 12px; padding: 20px; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; gap: 16px;">
+                    <div style="font-size: 40px;">📦</div>
+                    <div>
+                        <div style="font-size: 16px; font-weight: 600; color: white; margin-bottom: 4px;">Part 管理
                         </div>
+                        <div style="font-size: 13px; color: rgba(255, 255, 255, 0.6);">配置字段定义和类型</div>
                     </div>
-                </a>
+                </div>
 
-                <a href="managers/modules-manager.html" target="_blank" style="text-decoration: none;">
-                    <div
-                        style="background: rgba(255, 107, 107, 0.1); border: 1px solid rgba(255, 107, 107, 0.3); border-radius: 12px; padding: 20px; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; gap: 16px;">
-                        <div style="font-size: 40px;">🎨</div>
-                        <div>
-                            <div style="font-size: 16px; font-weight: 600; color: white; margin-bottom: 4px;">模块管理</div>
-                            <div style="font-size: 13px; color: rgba(255, 255, 255, 0.6);">自定义模块和布局</div>
-                        </div>
+                <div onclick="openModulesManager()"
+                    style="background: rgba(255, 107, 107, 0.1); border: 1px solid rgba(255, 107, 107, 0.3); border-radius: 12px; padding: 20px; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; gap: 16px;">
+                    <div style="font-size: 40px;">🎨</div>
+                    <div>
+                        <div style="font-size: 16px; font-weight: 600; color: white; margin-bottom: 4px;">模块管理</div>
+                        <div style="font-size: 13px; color: rgba(255, 255, 255, 0.6);">自定义模块和布局</div>
                     </div>
-                </a>
+                </div>
             </div>
 
             <div
@@ -578,6 +574,16 @@
                 </div>
             </div>
         </section>
+
+        <script>
+            function openPartsManager() {
+                chrome.tabs.create({ url: chrome.runtime.getURL('managers/parts-manager.html') });
+            }
+
+            function openModulesManager() {
+                chrome.tabs.create({ url: chrome.runtime.getURL('managers/modules-manager.html') });
+            }
+        </script>
 
         <section class="section">
             <div class="section-header">
