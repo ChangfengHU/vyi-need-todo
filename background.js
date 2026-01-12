@@ -2,8 +2,6 @@
    智能待办管理 - 后台服务脚本
    ========================================= */
 
-// 导入迁移脚本
-importScripts('storage/migration.js');
 
 // 监听消息
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -157,10 +155,94 @@ async function checkUrlMatch(url, sendResponse) {
     }
 }
 
-// 扩展安装/更新时初始化
-chrome.runtime.onInstalled.addListener((details) => {
+// 扩展安装/更新时初始化和迁移
+chrome.runtime.onInstalled.addListener(async (details) => {
+    console.log('Extension installed/updated:', details.reason);
+
+    // 执行数据迁移
+    try {
+        const migrationStatus = await chrome.storage.local.get('_migration_completed');
+
+        if (!migrationStatus._migration_completed) {
+            console.log('🔄 开始数据迁移和初始化...');
+
+            // 初始化默认 Parts
+            const defaultParts = {
+                'title': { id: 'title', label: '标题', type: 'text', required: true, placeholder: '请输入标题' },
+                'description': { id: 'description', label: '描述', type: 'textarea', required: false },
+                'status': {
+                    id: 'status', label: '状态', type: 'select', required: false, options: [
+                        { value: 'pending', label: '待处理' },
+                        { value: 'in-progress', label: '进行中' },
+                        { value: 'completed', label: '已完成' }
+                    ], defaultValue: 'pending'
+                },
+                'priority': {
+                    id: 'priority', label: '优先级', type: 'select', required: false, options: [
+                        { value: 'low', label: '低' },
+                        { value: 'medium', label: '中' },
+                        { value: 'high', label: '高' }
+                    ], defaultValue: 'medium'
+                },
+                'targetDate': { id: 'targetDate', label: '上线目标', type: 'date', required: false },
+                'dueDate': { id: 'dueDate', label: '截止时间', type: 'datetime', required: false },
+                'completed': {
+                    id: 'completed', label: '完成状态', type: 'select', required: false, options: [
+                        { value: 'false', label: '未完成' },
+                        { value: 'true', label: '已完成' }
+                    ], defaultValue: 'false'
+                },
+                'content': { id: 'content', label: '笔记内容', type: 'textarea', required: true },
+                'sourceUrl': { id: 'sourceUrl', label: '来源链接', type: 'url', required: false },
+                'tags': { id: 'tags', label: '标签', type: 'multiselect', required: false, options: [] }
+            };
+
+            // 初始化默认 Modules
+            const defaultModules = {
+                'requirement': {
+                    id: 'requirement',
+                    name: '需求管理',
+                    icon: '📥',
+                    color: '#6c5ce7',
+                    parts: ['title', 'status', 'targetDate', 'priority', 'description', 'sourceUrl', 'tags'],
+                    displayOptions: { floatingBall: true, contextMenu: true, tabOrder: 1 },
+                    layout: { type: 'vertical' }
+                },
+                'todo': {
+                    id: 'todo',
+                    name: '待办事项',
+                    icon: '📅',
+                    color: '#FF6B6B',
+                    parts: ['title', 'dueDate', 'completed', 'priority', 'description', 'tags'],
+                    displayOptions: { floatingBall: true, contextMenu: true, tabOrder: 2 },
+                    layout: { type: 'vertical' }
+                },
+                'note': {
+                    id: 'note',
+                    name: '笔记',
+                    icon: '📝',
+                    color: '#4ECDC4',
+                    parts: ['content', 'sourceUrl', 'tags'],
+                    displayOptions: { floatingBall: true, contextMenu: false, tabOrder: 3 },
+                    layout: { type: 'vertical' }
+                }
+            };
+
+            await chrome.storage.local.set({
+                parts: defaultParts,
+                modules: defaultModules,
+                _migration_completed: true,
+                _migration_date: new Date().toISOString()
+            });
+
+            console.log('✅ 默认 Parts 和 Modules 初始化完成');
+        }
+    } catch (error) {
+        console.error('❌ 迁移失败:', error);
+    }
+
+    // 原有的初始化逻辑
     if (details.reason === 'install') {
-        // 首次安装，初始化默认数据
         chrome.storage.local.set({
             todos: [],
             requirements: [],
