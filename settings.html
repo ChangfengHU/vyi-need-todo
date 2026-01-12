@@ -748,6 +748,14 @@
                     <label class="form-label">颜色</label>
                     <input type="color" class="form-input" id="moduleColor" value="#6c5ce7">
                 </div>
+                <div class="form-group">
+                    <label class="form-label">选择字段 (Parts)</label>
+                    <div id="modulePartsSelector"
+                        style="max-height: 200px; overflow-y: auto; border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; padding: 12px; background: rgba(255,255,255,0.05);">
+                        <!-- 动态加载 Parts 列表 -->
+                    </div>
+                    <p class="form-hint">选择此模块包含的字段</p>
+                </div>
             </div>
             <div class="modal-footer">
                 <button class="btn btn-secondary" id="moduleModalCancel">取消</button>

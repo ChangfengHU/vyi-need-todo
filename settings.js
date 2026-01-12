@@ -565,6 +565,7 @@ class ModulesManager {
             document.getElementById('moduleName').value = module.name;
             document.getElementById('moduleIcon').value = module.icon;
             document.getElementById('moduleColor').value = module.color;
+            this.renderPartsSelector(module.parts || []);
         } else {
             title.textContent = '新增模块';
             document.getElementById('moduleId').value = '';
@@ -572,9 +573,29 @@ class ModulesManager {
             document.getElementById('moduleName').value = '';
             document.getElementById('moduleIcon').value = '📦';
             document.getElementById('moduleColor').value = '#6c5ce7';
+            this.renderPartsSelector([]);
         }
 
         document.getElementById('moduleModalOverlay').classList.add('active');
+    }
+
+    renderPartsSelector(selectedParts = []) {
+        const container = document.getElementById('modulePartsSelector');
+        const partsArray = Object.values(this.parts);
+
+        if (partsArray.length === 0) {
+            container.innerHTML = '<p style="color: rgba(255,255,255,0.5); text-align: center; padding: 20px;">还没有可用的 Parts，请先创建 Part</p>';
+            return;
+        }
+
+        container.innerHTML = partsArray.map(part => `
+            <div style="display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 6px; margin-bottom: 4px; background: rgba(255,255,255,0.03);">
+                <input type="checkbox" id="part_${part.id}" value="${part.id}" ${selectedParts.includes(part.id) ? 'checked' : ''} style="width: auto;">
+                <label for="part_${part.id}" style="flex: 1; margin: 0; cursor: pointer; color: white;">
+                    ${part.label} <span style="color: rgba(255,255,255,0.5); font-size: 12px;">(${part.type})</span>
+                </label>
+            </div>
+        `).join('');
     }
 
     closeModal() {
@@ -598,9 +619,15 @@ class ModulesManager {
             return;
         }
 
+        // 收集选中的 Parts
+        const selectedParts = [];
+        document.querySelectorAll('#modulePartsSelector input[type="checkbox"]:checked').forEach(checkbox => {
+            selectedParts.push(checkbox.value);
+        });
+
         this.modules[id] = {
             id, name, icon, color,
-            parts: [],
+            parts: selectedParts,
             displayOptions: { floatingBall: true, contextMenu: true, tabOrder: 99 },
             layout: { type: 'vertical' }
         };
