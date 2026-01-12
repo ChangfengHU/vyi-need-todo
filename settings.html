@@ -644,6 +644,18 @@
                     <input type="text" class="form-input" id="ruleName" placeholder="例如：SendPM需求页">
                 </div>
                 <div class="form-group">
+                    <label class="form-label">目标网址 (示例 URL)</label>
+                    <div style="display: flex; gap: 8px;">
+                        <input type="text" class="form-input mono" id="ruleTargetUrl"
+                            placeholder="粘贴一条完整的详情页 URL，例如：http://.../detail?id=123">
+                        <button class="btn btn-secondary" id="btnAutoGeneratePattern" title="根据网址自动生成匹配模式">
+                            🪄 生成模式
+                        </button>
+                    </div>
+                    <p class="form-hint">用于自动生成匹配模式，和作为 XPath 选择器的跳转目标</p>
+                </div>
+
+                <div class="form-group">
                     <label class="form-label">URL匹配模式 *</label>
                     <input type="text" class="form-input mono" id="ruleUrlPattern"
                         placeholder="例如：*://sendpm.sendinfo.nb/*/requirement/detail*">

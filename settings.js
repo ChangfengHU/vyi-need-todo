@@ -249,6 +249,7 @@ class SettingsManager {
             if (rule) {
                 modalTitle.textContent = '编辑规则';
                 document.getElementById('ruleName').value = rule.name || '';
+                document.getElementById('ruleTargetUrl').value = rule.exampleUrl || '';
                 document.getElementById('ruleUrlPattern').value = rule.urlPattern || '';
                 document.getElementById('ruleModuleId').value = rule.moduleId || '';
                 document.getElementById('ruleEnabled').checked = rule.enabled !== false;
@@ -262,6 +263,7 @@ class SettingsManager {
         } else {
             modalTitle.textContent = '添加规则';
             document.getElementById('ruleName').value = '';
+            document.getElementById('ruleTargetUrl').value = '';
             document.getElementById('ruleUrlPattern').value = '';
             document.getElementById('ruleModuleId').value = '';
             document.getElementById('ruleEnabled').checked = true;
@@ -278,6 +280,48 @@ class SettingsManager {
                 document.getElementById('partMappingsSection').style.display = 'none';
             }
         });
+
+        // 绑定自动生成模式按钮
+        const btnGenerate = document.getElementById('btnAutoGeneratePattern');
+        if (btnGenerate) {
+            const newBtn = btnGenerate.cloneNode(true);
+            btnGenerate.parentNode.replaceChild(newBtn, btnGenerate);
+
+            newBtn.addEventListener('click', () => {
+                const targetUrl = document.getElementById('ruleTargetUrl').value.trim();
+                if (!targetUrl) {
+                    this.showToast('请先输入目标网址', 'error');
+                    return;
+                }
+
+                try {
+                    const urlObj = new URL(targetUrl);
+                    let pattern = `${urlObj.origin}${urlObj.pathname}`;
+                    if (!pattern.endsWith('/')) {
+                        pattern += '*';
+                    } else {
+                        pattern += '*';
+                    }
+
+                    document.getElementById('ruleUrlPattern').value = pattern;
+                    this.showToast('已自动生成匹配模式');
+                } catch (e) {
+                    this.showToast('网址格式不正确', 'error');
+                }
+            });
+        }
+
+        const targetUrlInput = document.getElementById('ruleTargetUrl');
+        if (targetUrlInput) {
+            targetUrlInput.addEventListener('blur', () => {
+                const targetUrl = targetUrlInput.value.trim();
+                const currentPattern = document.getElementById('ruleUrlPattern').value.trim();
+                const btn = document.getElementById('btnAutoGeneratePattern');
+                if (targetUrl && !currentPattern && btn) {
+                    btn.click();
+                }
+            });
+        }
 
         document.getElementById('modalOverlay').classList.add('active');
         document.getElementById('ruleName').focus();
@@ -342,19 +386,25 @@ class SettingsManager {
         const part = this.parts[partId];
         if (!part) return;
 
-        // 获取 URL 模式并推断示例 URL
-        const urlPattern = document.getElementById('ruleUrlPattern').value.trim();
-        const suggestedUrl = this.inferUrlFromPattern(urlPattern);
+        // 优先使用用户输入的目标网址
+        const targetUrlInput = document.getElementById('ruleTargetUrl');
+        let targetUrl = targetUrlInput ? targetUrlInput.value.trim() : '';
 
-        // 提示用户输入测试 URL
-        const testUrl = prompt(
-            `🎯 XPath 选择器\n\n` +
-            `将打开新标签页用于选择 "${part.label}" 字段的元素\n\n` +
-            `请输入目标页面的URL（用于测试配置）：`,
-            suggestedUrl || 'https://example.com'
-        );
+        if (!targetUrl) {
+            // 如果没有填写目标网址，回退到原来的逻辑：弹窗询问
+            const urlPatternInput = document.getElementById('ruleUrlPattern');
+            const urlPattern = urlPatternInput ? urlPatternInput.value.trim() : '';
+            const suggestedUrl = this.inferUrlFromPattern(urlPattern);
 
-        if (!testUrl || !testUrl.trim()) {
+            targetUrl = prompt(
+                `🎯 XPath 选择器\n\n` +
+                `将打开新标签页用于选择 "${part.label}" 字段的元素\n\n` +
+                `请输入目标页面的URL（用于测试配置）：`,
+                suggestedUrl || 'https://example.com'
+            );
+        }
+
+        if (!targetUrl || !targetUrl.trim()) {
             return; // 用户取消
         }
 
@@ -400,10 +450,9 @@ class SettingsManager {
                             }, (response) => {
                                 if (chrome.runtime.lastError) {
                                     console.error('Message send failed:', chrome.runtime.lastError);
-                                    this.showToast('无法激活选择器，请刷新页面后重试', 'error');
                                 }
                             });
-                        }, 100);
+                        }, 500);
                     });
                 }
             };
@@ -472,6 +521,7 @@ class SettingsManager {
 
     async saveRule() {
         const name = document.getElementById('ruleName').value.trim();
+        const exampleUrl = document.getElementById('ruleTargetUrl').value.trim();
         const urlPattern = document.getElementById('ruleUrlPattern').value.trim();
         const moduleId = document.getElementById('ruleModuleId').value;
         const enabled = document.getElementById('ruleEnabled').checked;
@@ -513,6 +563,7 @@ class SettingsManager {
 
         const ruleData = {
             name,
+            exampleUrl,
             urlPattern,
             moduleId,
             partMappings,

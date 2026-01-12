@@ -23,6 +23,7 @@ class XPathSelector {
         this.activePartLabel = partLabel;
         this.isActive = true;
 
+        this.addCursorStyle();
         this.createOverlay();
         this.createHighlightBox();
         this.attachEventHandlers();
@@ -37,6 +38,7 @@ class XPathSelector {
         if (!this.isActive) return;
 
         this.removeEventHandlers();
+        this.removeCursorStyle();
 
         if (this.overlay) {
             this.overlay.remove();
@@ -54,6 +56,24 @@ class XPathSelector {
         console.log('XPath Selector deactivated');
     }
 
+    addCursorStyle() {
+        if (!this.cursorStyle) {
+            this.cursorStyle = document.createElement('style');
+            this.cursorStyle.textContent = `
+                * { cursor: crosshair !important; }
+                #xpath-selector-overlay { pointer-events: none; }
+            `;
+            document.head.appendChild(this.cursorStyle);
+        }
+    }
+
+    removeCursorStyle() {
+        if (this.cursorStyle) {
+            this.cursorStyle.remove();
+            this.cursorStyle = null;
+        }
+    }
+
     /**
      * 创建半透明遮罩
      */
@@ -68,7 +88,7 @@ class XPathSelector {
             height: 100%;
             background: rgba(0, 0, 0, 0.3);
             z-index: 999998;
-            cursor: crosshair;
+            pointer-events: none;
         `;
 
         // 添加提示文字
@@ -86,6 +106,7 @@ class XPathSelector {
             font-size: 14px;
             z-index: 1000000;
             box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            pointer-events: none;
         `;
         hint.innerHTML = `
             <div style="font-weight: bold; margin-bottom: 4px;">🎯 XPath 选择器已激活</div>
