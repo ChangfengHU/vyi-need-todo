@@ -352,13 +352,12 @@ class SettingsManager {
 class PartsManager {
     constructor() {
         this.parts = {};
-        this.modules = {};
+        this.editingPartId = null;
         this.init();
     }
 
     async init() {
         await this.loadParts();
-        await this.loadModules();
         this.bindEvents();
         this.render();
     }
@@ -368,15 +367,83 @@ class PartsManager {
         this.parts = result.parts || {};
     }
 
-    async loadModules() {
-        const result = await chrome.storage.local.get('modules');
-        this.modules = result.modules || {};
+    async saveParts() {
+        await chrome.storage.local.set({ parts: this.parts });
     }
 
     bindEvents() {
-        document.getElementById('addPartBtn')?.addEventListener('click', () => {
-            alert('Part 管理功能开发中...\n\n当前可以通过以下方式管理：\n1. 使用 modular-storage.js API\n2. 等待完整UI开发完成');
+        // 新增按钮
+        document.getElementById('addPartBtn')?.addEventListener('click', () => this.openModal());
+
+        // 模态框事件
+        document.getElementById('partModalClose')?.addEventListener('click', () => this.closeModal());
+        document.getElementById('partModalCancel')?.addEventListener('click', () => this.closeModal());
+        document.getElementById('partModalSave')?.addEventListener('click', () => this.savePart());
+        document.getElementById('partModalOverlay')?.addEventListener('click', (e) => {
+            if (e.target.id === 'partModalOverlay') this.closeModal();
         });
+    }
+
+    openModal(partId = null) {
+        this.editingPartId = partId;
+        const title = document.getElementById('partModalTitle');
+
+        if (partId && this.parts[partId]) {
+            const part = this.parts[partId];
+            title.textContent = '编辑 Part';
+            document.getElementById('partId').value = part.id;
+            document.getElementById('partId').disabled = true;
+            document.getElementById('partLabel').value = part.label;
+            document.getElementById('partType').value = part.type;
+            document.getElementById('partRequired').checked = part.required;
+        } else {
+            title.textContent = '新增 Part';
+            document.getElementById('partId').value = '';
+            document.getElementById('partId').disabled = false;
+            document.getElementById('partLabel').value = '';
+            document.getElementById('partType').value = 'text';
+            document.getElementById('partRequired').checked = false;
+        }
+
+        document.getElementById('partModalOverlay').classList.add('active');
+    }
+
+    closeModal() {
+        document.getElementById('partModalOverlay').classList.remove('active');
+        this.editingPartId = null;
+    }
+
+    async savePart() {
+        const id = document.getElementById('partId').value.trim();
+        const label = document.getElementById('partLabel').value.trim();
+        const type = document.getElementById('partType').value;
+        const required = document.getElementById('partRequired').checked;
+
+        if (!id || !label) {
+            alert('ID 和显示名称不能为空');
+            return;
+        }
+
+        if (!/^[a-zA-Z0-9_]+$/.test(id)) {
+            alert('ID 只能包含字母、数字和下划线');
+            return;
+        }
+
+        this.parts[id] = { id, label, type, required, placeholder: '', defaultValue: '' };
+
+        await this.saveParts();
+        this.closeModal();
+        this.render();
+        this.showToast('Part 已保存');
+    }
+
+    async deletePart(partId) {
+        if (confirm(`确定要删除 Part "${this.parts[partId].label}" 吗？`)) {
+            delete this.parts[partId];
+            await this.saveParts();
+            this.render();
+            this.showToast('Part 已删除');
+        }
     }
 
     render() {
@@ -393,14 +460,24 @@ class PartsManager {
         } else {
             empty.style.display = 'none';
             list.innerHTML = partsArray.map(part => this.renderPartCard(part)).join('');
+            this.bindPartEvents();
         }
+    }
+
+    bindPartEvents() {
+        document.querySelectorAll('.edit-part-btn').forEach(btn => {
+            btn.addEventListener('click', () => this.openModal(btn.dataset.id));
+        });
+        document.querySelectorAll('.delete-part-btn').forEach(btn => {
+            btn.addEventListener('click', () => this.deletePart(btn.dataset.id));
+        });
     }
 
     renderPartCard(part) {
         const typeLabels = {
             'text': '文本', 'textarea': '文本域', 'date': '日期',
             'datetime': '日期时间', 'select': '下拉选择', 'multiselect': '多选',
-            'number': '数字', 'url': 'URL', 'module-reference': '模块引用'
+            'number': '数字', 'url': 'URL'
         };
 
         return `
@@ -413,9 +490,21 @@ class PartsManager {
                         </div>
                         <div class="rule-url">ID: ${part.id} ${part.required ? '· 必填' : ''}</div>
                     </div>
+                    <div class="rule-actions">
+                        <button class="btn btn-secondary btn-sm edit-part-btn" data-id="${part.id}">编辑</button>
+                        <button class="btn btn-danger btn-sm delete-part-btn" data-id="${part.id}">删除</button>
+                    </div>
                 </div>
             </div>
         `;
+    }
+
+    showToast(message) {
+        const toast = document.getElementById('toast');
+        toast.textContent = message;
+        toast.className = 'toast';
+        toast.classList.add('show');
+        setTimeout(() => toast.classList.remove('show'), 2500);
     }
 }
 
@@ -426,6 +515,7 @@ class ModulesManager {
     constructor() {
         this.modules = {};
         this.parts = {};
+        this.editingModuleId = null;
         this.init();
     }
 
@@ -446,10 +536,88 @@ class ModulesManager {
         this.parts = result.parts || {};
     }
 
+    async saveModules() {
+        await chrome.storage.local.set({ modules: this.modules });
+    }
+
     bindEvents() {
-        document.getElementById('addModuleBtn')?.addEventListener('click', () => {
-            alert('模块管理功能开发中...\n\n当前可以通过以下方式管理：\n1. 使用 modular-storage.js API\n2. 等待完整UI开发完成');
+        // 新增按钮
+        document.getElementById('addModuleBtn')?.addEventListener('click', () => this.openModal());
+
+        // 模态框事件
+        document.getElementById('moduleModalClose')?.addEventListener('click', () => this.closeModal());
+        document.getElementById('moduleModalCancel')?.addEventListener('click', () => this.closeModal());
+        document.getElementById('moduleModalSave')?.addEventListener('click', () => this.saveModule());
+        document.getElementById('moduleModalOverlay')?.addEventListener('click', (e) => {
+            if (e.target.id === 'moduleModalOverlay') this.closeModal();
         });
+    }
+
+    openModal(moduleId = null) {
+        this.editingModuleId = moduleId;
+        const title = document.getElementById('moduleModalTitle');
+
+        if (moduleId && this.modules[moduleId]) {
+            const module = this.modules[moduleId];
+            title.textContent = '编辑模块';
+            document.getElementById('moduleId').value = module.id;
+            document.getElementById('moduleId').disabled = true;
+            document.getElementById('moduleName').value = module.name;
+            document.getElementById('moduleIcon').value = module.icon;
+            document.getElementById('moduleColor').value = module.color;
+        } else {
+            title.textContent = '新增模块';
+            document.getElementById('moduleId').value = '';
+            document.getElementById('moduleId').disabled = false;
+            document.getElementById('moduleName').value = '';
+            document.getElementById('moduleIcon').value = '📦';
+            document.getElementById('moduleColor').value = '#6c5ce7';
+        }
+
+        document.getElementById('moduleModalOverlay').classList.add('active');
+    }
+
+    closeModal() {
+        document.getElementById('moduleModalOverlay').classList.remove('active');
+        this.editingModuleId = null;
+    }
+
+    async saveModule() {
+        const id = document.getElementById('moduleId').value.trim();
+        const name = document.getElementById('moduleName').value.trim();
+        const icon = document.getElementById('moduleIcon').value.trim() || '📦';
+        const color = document.getElementById('moduleColor').value;
+
+        if (!id || !name) {
+            alert('模块 ID 和名称不能为空');
+            return;
+        }
+
+        if (!/^[a-zA-Z0-9_]+$/.test(id)) {
+            alert('ID 只能包含字母、数字和下划线');
+            return;
+        }
+
+        this.modules[id] = {
+            id, name, icon, color,
+            parts: [],
+            displayOptions: { floatingBall: true, contextMenu: true, tabOrder: 99 },
+            layout: { type: 'vertical' }
+        };
+
+        await this.saveModules();
+        this.closeModal();
+        this.render();
+        this.showToast('模块已保存');
+    }
+
+    async deleteModule(moduleId) {
+        if (confirm(`确定要删除模块 "${this.modules[moduleId].name}" 吗？`)) {
+            delete this.modules[moduleId];
+            await this.saveModules();
+            this.render();
+            this.showToast('模块已删除');
+        }
     }
 
     render() {
@@ -466,12 +634,21 @@ class ModulesManager {
         } else {
             empty.style.display = 'none';
             list.innerHTML = modulesArray.map(module => this.renderModuleCard(module)).join('');
+            this.bindModuleEvents();
         }
+    }
+
+    bindModuleEvents() {
+        document.querySelectorAll('.edit-module-btn').forEach(btn => {
+            btn.addEventListener('click', () => this.openModal(btn.dataset.id));
+        });
+        document.querySelectorAll('.delete-module-btn').forEach(btn => {
+            btn.addEventListener('click', () => this.deleteModule(btn.dataset.id));
+        });
     }
 
     renderModuleCard(module) {
         const partsCount = module.parts?.length || 0;
-        const layoutType = module.layout?.type || 'vertical';
 
         return `
             <div class="rule-card">
@@ -479,15 +656,25 @@ class ModulesManager {
                     <div class="rule-info">
                         <div class="rule-name">
                             ${module.icon} ${module.name}
-                            <span class="rule-status ${module.displayOptions?.floatingBall ? 'enabled' : 'disabled'}">
-                                ${partsCount} 个字段
-                            </span>
+                            <span class="rule-status enabled">${partsCount} 个字段</span>
                         </div>
-                        <div class="rule-url">布局: ${layoutType} · 颜色: ${module.color}</div>
+                        <div class="rule-url">ID: ${module.id} · 颜色: ${module.color}</div>
+                    </div>
+                    <div class="rule-actions">
+                        <button class="btn btn-secondary btn-sm edit-module-btn" data-id="${module.id}">编辑</button>
+                        <button class="btn btn-danger btn-sm delete-module-btn" data-id="${module.id}">删除</button>
                     </div>
                 </div>
             </div>
         `;
+    }
+
+    showToast(message) {
+        const toast = document.getElementById('toast');
+        toast.textContent = message;
+        toast.className = 'toast';
+        toast.classList.add('show');
+        setTimeout(() => toast.classList.remove('show'), 2500);
     }
 }
 

@@ -678,6 +678,84 @@
         </div>
     </div>
 
+    <!-- Part 模态框 -->
+    <div class="modal-overlay" id="partModalOverlay">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 class="modal-title" id="partModalTitle">新增 Part</h2>
+                <button class="modal-close" id="partModalClose">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">Part ID *</label>
+                    <input type="text" class="form-input" id="partId" placeholder="例如: customField">
+                    <p class="form-hint">只能包含字母、数字和下划线</p>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">显示名称 *</label>
+                    <input type="text" class="form-input" id="partLabel" placeholder="例如: 自定义字段">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">类型 *</label>
+                    <select class="form-input" id="partType">
+                        <option value="text">文本（单行）</option>
+                        <option value="textarea">文本域（多行）</option>
+                        <option value="date">日期</option>
+                        <option value="datetime">日期时间</option>
+                        <option value="select">下拉选择</option>
+                        <option value="number">数字</option>
+                        <option value="url">URL</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <div class="toggle-group">
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="partRequired">
+                            <span class="toggle-slider"></span>
+                        </label>
+                        <label class="form-label" style="margin-bottom: 0;">必填字段</label>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" id="partModalCancel">取消</button>
+                <button class="btn btn-primary" id="partModalSave">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 模块模态框 -->
+    <div class="modal-overlay" id="moduleModalOverlay">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 class="modal-title" id="moduleModalTitle">新增模块</h2>
+                <button class="modal-close" id="moduleModalClose">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">模块 ID *</label>
+                    <input type="text" class="form-input" id="moduleId" placeholder="例如: bugTracking">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">模块名称 *</label>
+                    <input type="text" class="form-input" id="moduleName" placeholder="例如: Bug 追踪">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">图标</label>
+                    <input type="text" class="form-input" id="moduleIcon" placeholder="例如: 🐛" maxlength="2">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">颜色</label>
+                    <input type="color" class="form-input" id="moduleColor" value="#6c5ce7">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" id="moduleModalCancel">取消</button>
+                <button class="btn btn-primary" id="moduleModalSave">保存</button>
+            </div>
+        </div>
+    </div>
+
     <!-- 删除确认模态框 -->
     <div class="modal-overlay" id="deleteModalOverlay">
         <div class="modal" style="max-width: 400px;">
