@@ -7,6 +7,13 @@ let allModules = {};
 
 // 初始化
 document.addEventListener('DOMContentLoaded', async () => {
+    console.log('Parts Manager: DOM loaded');
+    console.log('Parts Manager: Functions available:', {
+        getParts: typeof getParts,
+        getModules: typeof getModules,
+        savePart: typeof savePart
+    });
+
     await loadModules();
     await renderParts();
 });
@@ -124,12 +131,14 @@ function createPartCard(part, references) {
  * 显示新增 Part 模态框
  */
 function showAddPartModal() {
+    console.log('showAddPartModal called');
     currentEditingPartId = null;
     document.getElementById('modalTitle').textContent = '新增 Part';
     document.getElementById('partForm').reset();
     document.getElementById('partId').disabled = false;
     handleTypeChange();
     document.getElementById('partModal').style.display = 'flex';
+    console.log('Modal should be visible now');
 }
 
 /**
@@ -264,7 +273,7 @@ function collectOptions() {
 /**
  * 保存 Part
  */
-async function savePart() {
+async function handleSavePart() {
     try {
         const id = document.getElementById('partId').value.trim();
         const label = document.getElementById('partLabel').value.trim();
@@ -311,7 +320,7 @@ async function savePart() {
             };
         }
 
-        await savePart(partData);
+        await savePart(partData); // 调用 modular-storage.js 的 API
         closePartModal();
         await renderParts();
     } catch (error) {

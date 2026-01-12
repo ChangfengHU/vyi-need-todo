@@ -299,7 +299,7 @@ function closeModuleModal() {
 /**
  * 保存模块
  */
-async function saveModule() {
+async function handleSaveModule() {
     try {
         const id = document.getElementById('moduleId').value.trim();
         const name = document.getElementById('moduleName').value.trim();
@@ -359,7 +359,7 @@ async function saveModule() {
             });
         }
 
-        await saveModule(moduleData);
+        await saveModule(moduleData); // 调用 modular-storage.js 的 API
         closeModuleModal();
         await renderModules();
     } catch (error) {

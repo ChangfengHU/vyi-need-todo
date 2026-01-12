@@ -2,6 +2,9 @@
    智能待办管理 - 后台服务脚本
    ========================================= */
 
+// 导入迁移脚本
+importScripts('storage/migration.js');
+
 // 监听消息
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     switch (message.action) {
