@@ -565,6 +565,7 @@ class ModulesManager {
             document.getElementById('moduleName').value = module.name;
             document.getElementById('moduleIcon').value = module.icon;
             document.getElementById('moduleColor').value = module.color;
+            document.getElementById('moduleLayoutType').value = module.layout?.type || 'vertical';
             this.renderPartsSelector(module.parts || []);
         } else {
             title.textContent = '新增模块';
@@ -573,41 +574,130 @@ class ModulesManager {
             document.getElementById('moduleName').value = '';
             document.getElementById('moduleIcon').value = '📦';
             document.getElementById('moduleColor').value = '#6c5ce7';
+            document.getElementById('moduleLayoutType').value = 'vertical';
             this.renderPartsSelector([]);
         }
 
+        // 绑定布局类型变化事件
+        document.getElementById('moduleLayoutType').addEventListener('change', () => {
+            this.updateLayoutPreview();
+        });
+
         document.getElementById('moduleModalOverlay').classList.add('active');
+        return;
     }
 
-    renderPartsSelector(selectedParts = []) {
-        const container = document.getElementById('modulePartsSelector');
-        const partsArray = Object.values(this.parts);
+    // 按照 selectedParts 的顺序排列，未选中的放后面
+    const sortedParts = [
+        ...selectedParts.map(id => this.parts[id]).filter(p => p),
+        ...partsArray.filter(p => !selectedParts.includes(p.id))
+    ];
 
-        if (partsArray.length === 0) {
-            container.innerHTML = '<p style="color: rgba(255,255,255,0.5); text-align: center; padding: 20px;">还没有可用的 Parts，请先创建 Part</p>';
-            return;
-        }
-
-        container.innerHTML = partsArray.map(part => `
-            <div style="display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 6px; margin-bottom: 4px; background: rgba(255,255,255,0.03);">
+            container.innerHTML = sortedParts.map((part, index) => `
+            <div class="part-item" draggable="true" data-part-id="${part.id}" style="display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 6px; margin-bottom: 4px; background: rgba(255,255,255,0.03); cursor: move;">
+                <span style="color: rgba(255,255,255,0.3); font-size: 12px;">☰</span>
                 <input type="checkbox" id="part_${part.id}" value="${part.id}" ${selectedParts.includes(part.id) ? 'checked' : ''} style="width: auto;">
                 <label for="part_${part.id}" style="flex: 1; margin: 0; cursor: pointer; color: white;">
                     ${part.label} <span style="color: rgba(255,255,255,0.5); font-size: 12px;">(${part.type})</span>
                 </label>
             </div>
         `).join('');
+
+            // 绑定拖拽事件
+            this.bindDragEvents();
+
+// 绑定复选框变化事件以更新预览
+container.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+    cb.addEventListener('change', () => this.updateLayoutPreview());
+});
+
+// 初始化布局预览
+this.updateLayoutPreview();
+        }
+
+bindDragEvents() {
+    const container = document.getElementById('modulePartsSelector');
+    let draggedElement = null;
+
+    container.querySelectorAll('.part-item').forEach(item => {
+        item.addEventListener('dragstart', (e) => {
+            draggedElement = item;
+            item.style.opacity = '0.5';
+        });
+
+        item.addEventListener('dragend', (e) => {
+            item.style.opacity = '1';
+            draggedElement = null;
+            // 拖拽结束后更新布局预览，因为顺序可能改变
+            this.updateLayoutPreview();
+        });
+
+        item.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            if (draggedElement && draggedElement !== item) {
+                const rect = item.getBoundingClientRect();
+                const midpoint = rect.top + rect.height / 2;
+                if (e.clientY < midpoint) {
+                    container.insertBefore(draggedElement, item);
+                } else {
+                    container.insertBefore(draggedElement, item.nextSibling);
+                }
+            }
+        });
+    });
+}
+
+updateLayoutPreview() {
+    const preview = document.getElementById('layoutPreview');
+    const layoutType = document.getElementById('moduleLayoutType')?.value || 'vertical';
+    const selectedParts = this.getSelectedPartsInOrder();
+
+    if (selectedParts.length === 0) {
+        preview.innerHTML = '<p style="color: rgba(255,255,255,0.5); text-align: center;">选择字段后将显示布局预览</p>';
+        return;
     }
 
-    closeModal() {
-        document.getElementById('moduleModalOverlay').classList.remove('active');
-        this.editingModuleId = null;
+    let gridStyle = '';
+    if (layoutType === 'vertical') {
+        gridStyle = 'display: flex; flex-direction: column; gap: 8px;';
+    } else if (layoutType === 'horizontal') {
+        gridStyle = 'display: flex; flex-direction: row; gap: 8px; flex-wrap: wrap;';
+    } else if (layoutType === 'grid') {
+        gridStyle = 'display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;';
     }
+
+    preview.innerHTML = `
+            <div style="${gridStyle}">
+                ${selectedParts.map(partId => {
+        const part = this.parts[partId];
+        return `<div style="padding: 8px; background: rgba(102, 126, 234, 0.1); border: 1px solid rgba(102, 126, 234, 0.3); border-radius: 4px; font-size: 12px; color: white;">
+                        ${part.label}
+                    </div>`;
+    }).join('')}
+            </div>
+        `;
+}
+
+getSelectedPartsInOrder() {
+    const selected = [];
+    document.querySelectorAll('#modulePartsSelector .part-item').forEach(item => {
+        const checkbox = item.querySelector('input[type="checkbox"]');
+        if (checkbox && checkbox.checked) {
+            selected.push(item.dataset.partId);
+        }
+    });
+    return selected;
+}
+
+closeModal() {
+    document.getElementById('moduleModalOverlay').classList.remove('active');
 
     async saveModule() {
         const id = document.getElementById('moduleId').value.trim();
         const name = document.getElementById('moduleName').value.trim();
         const icon = document.getElementById('moduleIcon').value.trim() || '📦';
         const color = document.getElementById('moduleColor').value;
+        const layoutType = document.getElementById('moduleLayoutType').value;
 
         if (!id || !name) {
             alert('模块 ID 和名称不能为空');
@@ -619,17 +709,14 @@ class ModulesManager {
             return;
         }
 
-        // 收集选中的 Parts
-        const selectedParts = [];
-        document.querySelectorAll('#modulePartsSelector input[type="checkbox"]:checked').forEach(checkbox => {
-            selectedParts.push(checkbox.value);
-        });
+        // 获取选中的 Parts（按拖拽后的顺序）
+        const selectedParts = this.getSelectedPartsInOrder();
 
         this.modules[id] = {
             id, name, icon, color,
             parts: selectedParts,
             displayOptions: { floatingBall: true, contextMenu: true, tabOrder: 99 },
-            layout: { type: 'vertical' }
+            layout: { type: layoutType }
         };
 
         await this.saveModules();
