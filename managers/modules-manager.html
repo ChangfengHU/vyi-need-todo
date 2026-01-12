@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>模块管理 - 智能待办</title>
+    <link rel="stylesheet" href="../styles.css">
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            color: white;
+            font-size: 28px;
+            margin: 0;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .modules-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+            gap: 24px;
+        }
+
+        .module-card {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            padding: 24px;
+            transition: all 0.2s ease;
+        }
+
+        .module-card:hover {
+            background: rgba(255, 255, 255, 0.08);
+        }
+
+        .module-icon {
+            font-size: 48px;
+            margin-bottom: 12px;
+        }
+
+        .module-name {
+            color: white;
+            font-size: 20px;
+            font-weight: 600;
+            margin: 8px 0;
+        }
+
+        .module-parts {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin: 12px 0;
+        }
+
+        .part-badge {
+            padding: 4px 10px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.8);
+        }
+
+        .module-meta {
+            color: rgba(255, 255, 255, 0.5);
+            font-size: 13px;
+            margin-top: 12px;
+        }
+
+        .module-actions {
+            display: flex;
+            gap: 8px;
+            margin-top: 16px;
+        }
+
+        .btn-small {
+            padding: 8px 16px;
+            font-size: 13px;
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+        }
+
+        .btn-danger {
+            background: rgba(239, 68, 68, 0.2);
+            color: #ff6b6b;
+        }
+
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(4px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+
+        .modal {
+            width: 90%;
+            max-width: 900px;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            max-height: 90vh;
+            overflow: auto;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px 24px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .modal-body {
+            padding: 24px;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            margin-bottom: 16px;
+        }
+
+        .form-group {
+            margin-bottom: 16px;
+        }
+
+        .form-group label {
+            display: block;
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 13px;
+            margin-bottom: 6px;
+        }
+
+        .form-group input,
+        .form-group select {
+            width: 100%;
+            padding: 10px 14px;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.08);
+            color: white;
+            box-sizing: border-box;
+        }
+
+        .icon-picker {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            gap: 8px;
+            margin-top: 8px;
+        }
+
+        .icon-option {
+            padding: 12px;
+            border: 2px solid transparent;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 24px;
+            text-align: center;
+            transition: all 0.2s;
+        }
+
+        .icon-option:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .icon-option.selected {
+            border-color: #667eea;
+            background: rgba(102, 126, 234, 0.2);
+        }
+
+        .parts-selector {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+            padding: 16px;
+        }
+
+        .part-item {
+            display: flex;
+            align-items: center;
+            padding: 10px;
+            margin-bottom: 8px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 6px;
+            cursor: move;
+        }
+
+        .part-item input[type="checkbox"] {
+            margin-right: 12px;
+        }
+
+        .layout-editor {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+            padding: 16px;
+            margin-top: 16px;
+        }
+
+        .layout-type-selector {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+
+        .layout-type-btn {
+            flex: 1;
+            padding: 12px;
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.05);
+            color: white;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .layout-type-btn.active {
+            border-color: #667eea;
+            background: rgba(102, 126, 234, 0.2);
+        }
+
+        .grid-preview {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+            min-height: 200px;
+            border: 1px dashed rgba(255, 255, 255, 0.2);
+            border-radius: 8px;
+            padding: 12px;
+        }
+
+        .grid-cell {
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 6px;
+            padding: 12px;
+            background: rgba(255, 255, 255, 0.05);
+            min-height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: rgba(255, 255, 255, 0.5);
+            font-size: 13px;
+        }
+
+        .checkbox-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .checkbox-group input[type="checkbox"] {
+            width: auto;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: rgba(255, 255, 255, 0.5);
+            grid-column: 1 / -1;
+        }
+
+        .close-btn {
+            background: transparent;
+            border: none;
+            color: rgba(255, 255, 255, 0.5);
+            font-size: 24px;
+            cursor: pointer;
+            width: 32px;
+            height: 32px;
+        }
+
+        .modal-footer {
+            display: flex;
+            justify-content: flex-end;
+            gap: 12px;
+            padding: 20px 24px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎯 模块管理</h1>
+            <button class="btn btn-primary" onclick="showAddModuleModal()">➕ 新增模块</button>
+        </div>
+
+        <div id="modulesContainer" class="modules-grid">
+            <!-- Modules will be rendered here -->
+        </div>
+    </div>
+
+    <!-- 模块编辑模态框 -->
+    <div id="moduleModal" class="modal-overlay" style="display: none;">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 id="modalTitle">新增模块</h2>
+                <button class="close-btn" onclick="closeModuleModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="moduleForm">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>模块 ID *</label>
+                            <input type="text" id="moduleId" required placeholder="例如: bugTracking">
+                        </div>
+                        <div class="form-group">
+                            <label>模块名称 *</label>
+                            <input type="text" id="moduleName" required placeholder="例如: Bug 追踪">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>选择图标</label>
+                        <div class="icon-picker" id="iconPicker"></div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>主题颜色</label>
+                        <input type="color" id="moduleColor" value="#6c5ce7">
+                    </div>
+
+                    <div class="form-group">
+                        <label>选择 Parts（可拖拽排序）</label>
+                        <div class="parts-selector" id="partsSelector"></div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>显示选项</label>
+                        <div class="checkbox-group">
+                            <input type="checkbox" id="showInFloatingBall" checked>
+                            <label for="showInFloatingBall">显示在悬浮球</label>
+                        </div>
+                        <div class="checkbox-group">
+                            <input type="checkbox" id="showInContextMenu" checked>
+                            <label for="showInContextMenu">显示在右键菜单</label>
+                        </div>
+                    </div>
+
+                    <div class="layout-editor">
+                        <label>布局配置</label>
+                        <div class="layout-type-selector">
+                            <button type="button" class="layout-type-btn active" data-type="vertical"
+                                onclick="selectLayoutType('vertical')">
+                                垂直布局
+                            </button>
+                            <button type="button" class="layout-type-btn" data-type="horizontal"
+                                onclick="selectLayoutType('horizontal')">
+                                水平布局
+                            </button>
+                            <button type="button" class="layout-type-btn" data-type="grid"
+                                onclick="selectLayoutType('grid')">
+                                网格布局
+                            </button>
+                        </div>
+                        <div id="layoutPreview">
+                            <p style="color: rgba(255, 255, 255, 0.5); text-align: center;">选择垂直布局（默认）</p>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeModuleModal()">取消</button>
+                <button class="btn btn-primary" onclick="saveModule()">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="../storage/modular-storage.js"></script>
+    <script src="modules-manager.js"></script>
+</body>
+
+</html>
