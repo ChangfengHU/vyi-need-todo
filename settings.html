@@ -537,53 +537,51 @@
             </div>
         </section>
 
-        <!-- 新增：管理中心入口 -->
+        <!-- Part 管理 -->
         <section class="section">
             <div class="section-header">
                 <h2 class="section-title">
-                    <span class="section-title-icon">🎯</span>
-                    模块化配置中心
+                    <span class="section-title-icon">📦</span>
+                    Part 管理
                 </h2>
+                <button class="btn btn-primary" id="addPartBtn">
+                    <span>+</span> 新增 Part
+                </button>
             </div>
 
-            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px;">
-                <div onclick="openPartsManager()"
-                    style="background: rgba(102, 126, 234, 0.1); border: 1px solid rgba(102, 126, 234, 0.3); border-radius: 12px; padding: 20px; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; gap: 16px;">
-                    <div style="font-size: 40px;">📦</div>
-                    <div>
-                        <div style="font-size: 16px; font-weight: 600; color: white; margin-bottom: 4px;">Part 管理
-                        </div>
-                        <div style="font-size: 13px; color: rgba(255, 255, 255, 0.6);">配置字段定义和类型</div>
-                    </div>
-                </div>
-
-                <div onclick="openModulesManager()"
-                    style="background: rgba(255, 107, 107, 0.1); border: 1px solid rgba(255, 107, 107, 0.3); border-radius: 12px; padding: 20px; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; gap: 16px;">
-                    <div style="font-size: 40px;">🎨</div>
-                    <div>
-                        <div style="font-size: 16px; font-weight: 600; color: white; margin-bottom: 4px;">模块管理</div>
-                        <div style="font-size: 13px; color: rgba(255, 255, 255, 0.6);">自定义模块和布局</div>
-                    </div>
-                </div>
+            <div class="rules-list" id="partsList">
+                <!-- 动态渲染 -->
             </div>
 
-            <div
-                style="margin-top: 16px; padding: 12px; background: rgba(102, 126, 234, 0.05); border-radius: 8px; border-left: 3px solid #667eea;">
-                <div style="font-size: 13px; color: rgba(255, 255, 255, 0.7);">
-                    💡 <strong>提示：</strong>先配置 Parts（字段），再创建 Modules（模块），最后设置智能提取规则。
-                </div>
+            <div class="empty-state" id="partsEmptyState" style="display: none;">
+                <div class="empty-icon">📦</div>
+                <p>还没有配置 Part</p>
+                <p style="margin-top: 8px; font-size: 13px;">点击上方"新增 Part"按钮来配置你的第一个字段定义</p>
             </div>
         </section>
 
-        <script>
-            function openPartsManager() {
-                chrome.tabs.create({ url: chrome.runtime.getURL('managers/parts-manager.html') });
-            }
+        <!-- 模块管理 -->
+        <section class="section">
+            <div class="section-header">
+                <h2 class="section-title">
+                    <span class="section-title-icon">🎨</span>
+                    模块管理
+                </h2>
+                <button class="btn btn-primary" id="addModuleBtn">
+                    <span>+</span> 新增模块
+                </button>
+            </div>
 
-            function openModulesManager() {
-                chrome.tabs.create({ url: chrome.runtime.getURL('managers/modules-manager.html') });
-            }
-        </script>
+            <div class="rules-list" id="modulesList">
+                <!-- 动态渲染 -->
+            </div>
+
+            <div class="empty-state" id="modulesEmptyState" style="display: none;">
+                <div class="empty-icon">🎨</div>
+                <p>还没有配置模块</p>
+                <p style="margin-top: 8px; font-size: 13px;">点击上方"新增模块"按钮来配置你的第一个模块</p>
+            </div>
+        </section>
 
         <section class="section">
             <div class="section-header">

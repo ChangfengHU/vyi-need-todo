@@ -346,7 +346,154 @@ class SettingsManager {
     }
 }
 
+// =====================================
+// Part 管理器
+// =====================================
+class PartsManager {
+    constructor() {
+        this.parts = {};
+        this.modules = {};
+        this.init();
+    }
+
+    async init() {
+        await this.loadParts();
+        await this.loadModules();
+        this.bindEvents();
+        this.render();
+    }
+
+    async loadParts() {
+        const result = await chrome.storage.local.get('parts');
+        this.parts = result.parts || {};
+    }
+
+    async loadModules() {
+        const result = await chrome.storage.local.get('modules');
+        this.modules = result.modules || {};
+    }
+
+    bindEvents() {
+        document.getElementById('addPartBtn')?.addEventListener('click', () => {
+            alert('Part 管理功能开发中...\n\n当前可以通过以下方式管理：\n1. 使用 modular-storage.js API\n2. 等待完整UI开发完成');
+        });
+    }
+
+    render() {
+        const list = document.getElementById('partsList');
+        const empty = document.getElementById('partsEmptyState');
+
+        if (!list) return;
+
+        const partsArray = Object.values(this.parts);
+
+        if (partsArray.length === 0) {
+            list.innerHTML = '';
+            empty.style.display = 'block';
+        } else {
+            empty.style.display = 'none';
+            list.innerHTML = partsArray.map(part => this.renderPartCard(part)).join('');
+        }
+    }
+
+    renderPartCard(part) {
+        const typeLabels = {
+            'text': '文本', 'textarea': '文本域', 'date': '日期',
+            'datetime': '日期时间', 'select': '下拉选择', 'multiselect': '多选',
+            'number': '数字', 'url': 'URL', 'module-reference': '模块引用'
+        };
+
+        return `
+            <div class="rule-card">
+                <div class="rule-header">
+                    <div class="rule-info">
+                        <div class="rule-name">
+                            ${part.label}
+                            <span class="rule-status enabled">${typeLabels[part.type] || part.type}</span>
+                        </div>
+                        <div class="rule-url">ID: ${part.id} ${part.required ? '· 必填' : ''}</div>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+}
+
+// =====================================
+// 模块管理器
+// =====================================
+class ModulesManager {
+    constructor() {
+        this.modules = {};
+        this.parts = {};
+        this.init();
+    }
+
+    async init() {
+        await this.loadModules();
+        await this.loadParts();
+        this.bindEvents();
+        this.render();
+    }
+
+    async loadModules() {
+        const result = await chrome.storage.local.get('modules');
+        this.modules = result.modules || {};
+    }
+
+    async loadParts() {
+        const result = await chrome.storage.local.get('parts');
+        this.parts = result.parts || {};
+    }
+
+    bindEvents() {
+        document.getElementById('addModuleBtn')?.addEventListener('click', () => {
+            alert('模块管理功能开发中...\n\n当前可以通过以下方式管理：\n1. 使用 modular-storage.js API\n2. 等待完整UI开发完成');
+        });
+    }
+
+    render() {
+        const list = document.getElementById('modulesList');
+        const empty = document.getElementById('modulesEmptyState');
+
+        if (!list) return;
+
+        const modulesArray = Object.values(this.modules);
+
+        if (modulesArray.length === 0) {
+            list.innerHTML = '';
+            empty.style.display = 'block';
+        } else {
+            empty.style.display = 'none';
+            list.innerHTML = modulesArray.map(module => this.renderModuleCard(module)).join('');
+        }
+    }
+
+    renderModuleCard(module) {
+        const partsCount = module.parts?.length || 0;
+        const layoutType = module.layout?.type || 'vertical';
+
+        return `
+            <div class="rule-card">
+                <div class="rule-header">
+                    <div class="rule-info">
+                        <div class="rule-name">
+                            ${module.icon} ${module.name}
+                            <span class="rule-status ${module.displayOptions?.floatingBall ? 'enabled' : 'disabled'}">
+                                ${partsCount} 个字段
+                            </span>
+                        </div>
+                        <div class="rule-url">布局: ${layoutType} · 颜色: ${module.color}</div>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+}
+
 // 初始化
 document.addEventListener('DOMContentLoaded', () => {
     new SettingsManager();
+    new PartsManager();
+    new ModulesManager();
 });
