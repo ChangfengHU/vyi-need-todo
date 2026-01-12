@@ -536,6 +536,49 @@
                 <p class="form-hint">发送一条测试通知以验证系统权限和设置</p>
             </div>
         </section>
+
+        <!-- 新增：管理中心入口 -->
+        <section class="section">
+            <div class="section-header">
+                <h2 class="section-title">
+                    <span class="section-title-icon">🎯</span>
+                    模块化配置中心
+                </h2>
+            </div>
+
+            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px;">
+                <a href="managers/parts-manager.html" target="_blank" style="text-decoration: none;">
+                    <div
+                        style="background: rgba(102, 126, 234, 0.1); border: 1px solid rgba(102, 126, 234, 0.3); border-radius: 12px; padding: 20px; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; gap: 16px;">
+                        <div style="font-size: 40px;">📦</div>
+                        <div>
+                            <div style="font-size: 16px; font-weight: 600; color: white; margin-bottom: 4px;">Part 管理
+                            </div>
+                            <div style="font-size: 13px; color: rgba(255, 255, 255, 0.6);">配置字段定义和类型</div>
+                        </div>
+                    </div>
+                </a>
+
+                <a href="managers/modules-manager.html" target="_blank" style="text-decoration: none;">
+                    <div
+                        style="background: rgba(255, 107, 107, 0.1); border: 1px solid rgba(255, 107, 107, 0.3); border-radius: 12px; padding: 20px; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; gap: 16px;">
+                        <div style="font-size: 40px;">🎨</div>
+                        <div>
+                            <div style="font-size: 16px; font-weight: 600; color: white; margin-bottom: 4px;">模块管理</div>
+                            <div style="font-size: 13px; color: rgba(255, 255, 255, 0.6);">自定义模块和布局</div>
+                        </div>
+                    </div>
+                </a>
+            </div>
+
+            <div
+                style="margin-top: 16px; padding: 12px; background: rgba(102, 126, 234, 0.05); border-radius: 8px; border-left: 3px solid #667eea;">
+                <div style="font-size: 13px; color: rgba(255, 255, 255, 0.7);">
+                    💡 <strong>提示：</strong>先配置 Parts（字段），再创建 Modules（模块），最后设置智能提取规则。
+                </div>
+            </div>
+        </section>
+
         <section class="section">
             <div class="section-header">
                 <h2 class="section-title">
