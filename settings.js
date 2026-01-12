@@ -339,8 +339,130 @@ class SettingsManager {
     }
 
     launchXPathPicker(partId) {
-        // TODO: 实现 XPath 可视化选择器
-        alert(`XPath 可视化选择器功能开发中...\n\n当前选择字段: ${this.parts[partId]?.label}`);
+        const part = this.parts[partId];
+        if (!part) return;
+
+        // 获取 URL 模式并推断示例 URL
+        const urlPattern = document.getElementById('ruleUrlPattern').value.trim();
+        const suggestedUrl = this.inferUrlFromPattern(urlPattern);
+
+        // 提示用户输入测试 URL
+        const testUrl = prompt(
+            `🎯 XPath 选择器\n\n` +
+            `将打开新标签页用于选择 "${part.label}" 字段的元素\n\n` +
+            `请输入目标页面的URL（用于测试配置）：`,
+            suggestedUrl || 'https://example.com'
+        );
+
+        if (!testUrl || !testUrl.trim()) {
+            return; // 用户取消
+        }
+
+        // 验证 URL
+        try {
+            new URL(testUrl);
+        } catch (e) {
+            this.showToast('请输入有效的 URL', 'error');
+            return;
+        }
+
+        // 打开新标签页
+        chrome.tabs.create({ url: testUrl, active: true }, (tab) => {
+            if (!tab || !tab.id) {
+                this.showToast('无法打开标签页', 'error');
+                return;
+            }
+
+            const tabId = tab.id;
+
+            // 监听标签页加载完成
+            const loadListener = (updatedTabId, changeInfo) => {
+                if (updatedTabId === tabId && changeInfo.status === 'complete') {
+                    chrome.tabs.onUpdated.removeListener(loadListener);
+
+                    // 注入 xpath-selector.js
+                    chrome.scripting.executeScript({
+                        target: { tabId: tabId },
+                        files: ['utils/xpath-selector.js']
+                    }, () => {
+                        if (chrome.runtime.lastError) {
+                            console.error('Script injection failed:', chrome.runtime.lastError);
+                            this.showToast('无法在目标页面注入选择器', 'error');
+                            return;
+                        }
+
+                        // 发送消息激活选择器
+                        setTimeout(() => {
+                            chrome.tabs.sendMessage(tabId, {
+                                action: 'startXPathPicker',
+                                partId: partId,
+                                partLabel: part.label
+                            }, (response) => {
+                                if (chrome.runtime.lastError) {
+                                    console.error('Message send failed:', chrome.runtime.lastError);
+                                    this.showToast('无法激活选择器，请刷新页面后重试', 'error');
+                                }
+                            });
+                        }, 100);
+                    });
+                }
+            };
+
+            chrome.tabs.onUpdated.addListener(loadListener);
+
+            // 设置超时，避免永久监听
+            setTimeout(() => {
+                chrome.tabs.onUpdated.removeListener(loadListener);
+            }, 30000); // 30 秒超时
+        });
+
+        // 监听返回的 XPath（只监听一次）
+        const messageListener = (message, sender, sendResponse) => {
+            if (message.action === 'xpathSelected' && message.partId === partId) {
+                // 移除监听器
+                chrome.runtime.onMessage.removeListener(messageListener);
+
+                // 填入 XPath
+                const xpathInput = document.querySelector(`input[data-part-id="${partId}"][data-field="xpath"]`);
+                if (xpathInput) {
+                    xpathInput.value = message.xpath;
+                    xpathInput.focus();
+
+                    // 显示预览
+                    const previewText = message.preview ?
+                        `已获取 XPath\n预览: ${message.preview}` :
+                        `已获取 XPath: ${message.xpath}`;
+
+                    this.showToast(previewText);
+                }
+            }
+        };
+
+        chrome.runtime.onMessage.addListener(messageListener);
+
+        // 30 秒后自动移除监听器（防止内存泄漏）
+        setTimeout(() => {
+            chrome.runtime.onMessage.removeListener(messageListener);
+        }, 30000);
+    }
+
+    /**
+     * 从 URL 模式推断示例 URL
+     */
+    inferUrlFromPattern(pattern) {
+        if (!pattern) return '';
+
+        // 替换通配符为示例值
+        let url = pattern
+            .replace(/^\*:\/\//, 'https://')  // 协议
+            .replace(/\/\*/g, '/example');     // 路径通配符
+
+        // 如果结尾是 *，添加示例路径
+        if (url.endsWith('*')) {
+            url = url.slice(0, -1) + '123';
+        }
+
+        return url;
     }
 
     closeModal() {
