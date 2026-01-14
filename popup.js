@@ -28,7 +28,50 @@ class TodoApp {
             this.switchTab(enabledModules[0].id);
         }
 
+        // 检查是否有高亮请求（从通知点击进入）
+        await this.checkHighlight();
+
         await this.checkSmartExtraction();
+    }
+
+    /**
+     * 检查并处理高亮请求
+     */
+    async checkHighlight() {
+        try {
+            const { highlightItemId } = await chrome.storage.local.get('highlightItemId');
+            if (highlightItemId) {
+                // 清除标记
+                await chrome.storage.local.remove('highlightItemId');
+
+                // 获取项目信息以知道属于哪个模块
+                const item = await ModularStorage.getItem(highlightItemId);
+                if (item) {
+                    // 切换到对应模块
+                    await this.switchTab(item.moduleId);
+
+                    // 等待渲染完成后打开编辑框
+                    setTimeout(() => {
+                        const card = document.querySelector(`.item-card[data-id="${highlightItemId}"]`);
+                        if (card) {
+                            card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+                            // 高亮效果
+                            card.style.transition = 'box-shadow 0.3s';
+                            card.style.boxShadow = '0 0 0 2px #6c5ce7';
+                            setTimeout(() => {
+                                card.style.boxShadow = '';
+                            }, 2000);
+
+                            // 自动打开编辑窗口
+                            this.openEditModal(highlightItemId);
+                        }
+                    }, 300);
+                }
+            }
+        } catch (e) {
+            console.error('Check highlight failed:', e);
+        }
     }
 
     /**
@@ -334,6 +377,7 @@ class TodoApp {
 
         const showCheckbox = module.showCheckbox === true;
         const isCompleted = showCheckbox && item.data.completed;
+        const hasReminder = module.reminderConfig?.enabled && module.reminderConfig?.triggerField;
 
         return `
             <div class="item-card ${isCompleted ? 'completed' : ''}" data-id="${item.id}" style="cursor: pointer; position: relative;">
@@ -344,6 +388,14 @@ class TodoApp {
                             ${gridHtml}
                         </div>
                     </div>
+                    ${hasReminder ? `
+                    <button class="item-reminder-icon" data-id="${item.id}" title="手动提醒" style="position: absolute; top: 8px; right: ${hasReminder ? '40px' : '8px'}; width: 24px; height: 24px; border: none; background: rgba(102, 126, 234, 0.2); color: #667eea; border-radius: 4px; cursor: pointer; display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity 0.2s;">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                            <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+                        </svg>
+                    </button>
+                    ` : ''}
                     <button class="item-delete-icon" data-id="${item.id}" title="删除" style="position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; border: none; background: rgba(255, 107, 107, 0.2); color: #ff6b6b; border-radius: 4px; cursor: pointer; display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity 0.2s;">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             <polyline points="3 6 5 6 21 6"></polyline>
@@ -364,6 +416,14 @@ class TodoApp {
             btn.addEventListener('click', (e) => {
                 e.stopPropagation();
                 this.openDeleteModal(btn.dataset.id);
+            });
+        });
+
+        // 手动提醒按钮
+        container.querySelectorAll('.item-reminder-icon').forEach(btn => {
+            btn.addEventListener('click', async (e) => {
+                e.stopPropagation();
+                await this.triggerManualReminder(btn.dataset.id);
             });
         });
 
@@ -388,18 +448,47 @@ class TodoApp {
             });
         });
 
-        // 卡片悬停时显示删除图标
+        // 卡片悬停时显示图标
         container.querySelectorAll('.item-card').forEach(card => {
             const deleteIcon = card.querySelector('.item-delete-icon');
-            if (deleteIcon) {
-                card.addEventListener('mouseenter', () => {
-                    deleteIcon.style.opacity = '1';
-                });
-                card.addEventListener('mouseleave', () => {
-                    deleteIcon.style.opacity = '0';
-                });
-            }
+            const reminderIcon = card.querySelector('.item-reminder-icon');
+
+            card.addEventListener('mouseenter', () => {
+                if (deleteIcon) deleteIcon.style.opacity = '1';
+                if (reminderIcon) reminderIcon.style.opacity = '1';
+            });
+            card.addEventListener('mouseleave', () => {
+                if (deleteIcon) deleteIcon.style.opacity = '0';
+                if (reminderIcon) reminderIcon.style.opacity = '0';
+            });
         });
+    }
+
+    /**
+     * 手动触发提醒
+     */
+    async triggerManualReminder(itemId) {
+        const item = await ModularStorage.getItem(itemId);
+        if (!item) return;
+
+        const module = this.modules[item.moduleId];
+        if (!module || !module.reminderConfig?.enabled) return;
+
+        // 发送消息给 background 触发提醒
+        chrome.runtime.sendMessage({
+            action: 'triggerManualReminder',
+            itemId: itemId,
+            moduleId: item.moduleId
+        });
+
+        // 视觉反馈
+        const btn = document.querySelector(`.item-reminder-icon[data-id="${itemId}"]`);
+        if (btn) {
+            btn.style.background = 'rgba(102, 126, 234, 0.4)';
+            setTimeout(() => {
+                btn.style.background = 'rgba(102, 126, 234, 0.2)';
+            }, 300);
+        }
     }
 
     // =========================================
@@ -460,7 +549,37 @@ class TodoApp {
             // 获取 Part 的宽度配置，默认根据类型设置
             const defaultWidth = (part.type === 'textarea') ? columns : 1;
             const editWidth = Math.min(config.editWidth || defaultWidth, columns);
-            const formHtml = PartRenderer.renderInput(part, data[partId] || '', config);
+
+            // 渲染输入框
+            let formHtml = PartRenderer.renderInput(part, data[partId] || '', config);
+
+            // 检查是否为提醒触发字段，如果是，添加快捷预设按钮
+            const reminderConfig = module.reminderConfig || {};
+            if (reminderConfig.enabled && reminderConfig.triggerField === partId) {
+                const presets = reminderConfig.datePresets || [];
+                if (presets.length > 0) {
+                    const buttonsHtml = presets.map((preset, index) => {
+                        // 构建 JSON 数据属性
+                        const presetData = JSON.stringify({
+                            type: preset.type || 'relative',
+                            minutes: preset.minutes,
+                            time: preset.time,
+                            dayOffset: preset.dayOffset
+                        }).replace(/"/g, '&quot;');
+
+                        return `
+                        <button type="button" class="btn-preset-time" data-preset="${presetData}"
+                            style="padding: 2px 6px; font-size: 11px; margin-top: 4px; margin-right: 4px; 
+                            background: rgba(102, 126, 234, 0.1); border: 1px solid rgba(102, 126, 234, 0.3); 
+                            color: rgba(255,255,255,0.7); border-radius: 4px; cursor: pointer; transition: all 0.2s;">
+                            ${preset.label}
+                        </button>
+                    `}).join('');
+
+                    formHtml += `<div class="preset-container" data-target-part="${partId}" style="margin-top: 2px;">${buttonsHtml}</div>`;
+                }
+            }
+
             // 包装每个 Part 并设置 grid-column span
             return `<div style="grid-column: span ${editWidth};">${formHtml}</div>`;
         }).join('');
@@ -471,6 +590,73 @@ class TodoApp {
                 ${formsHtml}
             </div>
         `;
+
+        // 绑定预设按钮事件
+        modalBody.querySelectorAll('.btn-preset-time').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const preset = JSON.parse(e.target.dataset.preset);
+                const container = e.target.closest('.preset-container');
+                const partId = container.dataset.targetPart;
+                // PartRenderer 生成的 input ID 为 part_{partId}
+                const input = modalBody.querySelector(`#part_${partId}`);
+
+                if (input) {
+                    const now = new Date();
+                    let targetTime = new Date(now);
+
+                    if (preset.type === 'absolute') {
+                        // 绝对时间模式
+                        if (preset.time) {
+                            const [hours, mins] = preset.time.split(':').map(Number);
+                            targetTime.setHours(hours, mins, 0, 0);
+
+                            // 处理跨天
+                            if (preset.dayOffset) {
+                                targetTime.setDate(targetTime.getDate() + preset.dayOffset);
+                            }
+
+                            // 如果设置的时间已经过了，并且没有显式指定 offset，是否要自动切到明天？
+                            // 用户需求目前仅包含显式 offset 配置，所以暂不自动推断。
+                            // 但如果用户只配了 09:00，且现在是 10:00，通常意味着"明天的09:00"。
+                            // 不过这里既然有 dayOffset 配置，就严格按照配置来。
+                        }
+                    } else {
+                        // 相对时间模式 (默认)
+                        const minutes = parseInt(preset.minutes) || 0;
+                        targetTime.setMinutes(targetTime.getMinutes() + minutes);
+                    }
+
+                    // 格式化为 datetime-local (YYYY-MM-DDTHH:mm)
+                    const year = targetTime.getFullYear();
+                    const month = String(targetTime.getMonth() + 1).padStart(2, '0');
+                    const day = String(targetTime.getDate()).padStart(2, '0');
+                    const hours = String(targetTime.getHours()).padStart(2, '0');
+                    const mins = String(targetTime.getMinutes()).padStart(2, '0');
+
+                    if (input.type === 'datetime-local') {
+                        input.value = `${year}-${month}-${day}T${hours}:${mins}`;
+                    } else if (input.type === 'date') {
+                        input.value = `${year}-${month}-${day}`;
+                    } else if (input.type === 'time') {
+                        input.value = `${hours}:${mins}`;
+                    }
+
+                    // 视觉反馈
+                    const originalBg = e.target.style.background;
+                    const originalColor = e.target.style.color;
+                    e.target.style.background = 'rgba(102, 126, 234, 0.4)';
+                    e.target.style.color = 'white';
+                    setTimeout(() => {
+                        e.target.style.background = originalBg;
+                        e.target.style.color = originalColor;
+                    }, 200);
+
+                    // 触发 input 和 change 事件，确保状态更新
+                    input.dispatchEvent(new Event('input', { bubbles: true }));
+                    input.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+            });
+        });
 
         // 特殊处理 module-reference 类型，异步加载选项
         await this.loadReferenceOptions(moduleId);
@@ -485,7 +671,8 @@ class TodoApp {
 
         for (const select of selects) {
             const targetModuleId = select.dataset.moduleId;
-            const partId = select.parentElement.dataset.partId;
+            // 修正：从 name 属性获取 partId，因为之前代码中 parentElement 是 form-group
+            const partId = select.name;
             const config = this.parts[partId]?.config || {};
 
             const options = await ModularStorage.getReferencableItems(targetModuleId, config.displayFields || ['title']);

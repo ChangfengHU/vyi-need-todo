@@ -1099,6 +1099,31 @@ class ModulesManager {
         // 图标选择器事件 (CSP 兼容)
         document.getElementById('moduleIconPreview')?.addEventListener('click', () => this.toggleIconPicker());
 
+        // 提醒配置开关
+        document.getElementById('moduleReminderEnabled')?.addEventListener('change', (e) => {
+            const section = document.getElementById('reminderConfigSection');
+            if (section) {
+                section.style.display = e.target.checked ? 'block' : 'none';
+            }
+        });
+
+        // 模板自动补全
+        this.setupTemplateAutocomplete('moduleReminderTitleTemplate', 'titleTemplateAutocomplete');
+        this.setupTemplateAutocomplete('moduleReminderBodyTemplate', 'bodyTemplateAutocomplete');
+
+        // 快捷时间预设按钮
+        document.querySelectorAll('.btn-preset').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const value = e.target.dataset.value;
+                document.getElementById('moduleReminderAdvance').value = value;
+            });
+        });
+
+        // 添加日期预设按钮
+        document.getElementById('addPresetBtn')?.addEventListener('click', () => {
+            this.addDatePresetItem();
+        });
+
         // ESC 键关闭模态框
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') {
@@ -1135,6 +1160,8 @@ class ModulesManager {
             // 编辑页面和卡片页面可以有不同的 Parts 顺序（但基于统一选择的 Parts）
             this.renderEditPartsSelector(module.editParts || module.parts || [], module.partConfig || {});
             this.renderCardPartsSelector(module.cardParts || module.parts || [], module.partConfig || {});
+            // 加载提醒配置
+            this.loadReminderConfig(module);
         } else {
             title.textContent = '新增模块';
             document.getElementById('moduleId').value = '';
@@ -1150,6 +1177,8 @@ class ModulesManager {
             this.renderModulePartsMultiSelect([]);
             this.renderEditPartsSelector([], {});
             this.renderCardPartsSelector([], {});
+            // 重置提醒配置
+            this.loadReminderConfig(null);
         }
 
         document.getElementById('moduleModalOverlay').classList.add('active');
@@ -1736,6 +1765,9 @@ class ModulesManager {
         const cardParts = this.getCardParts();         // 卡片页面布局顺序（可含占位符）
         const partConfig = this.getPartConfig();
 
+        // 获取提醒配置
+        const reminderConfig = this.getReminderConfig();
+
         this.modules[id] = {
             id, name, icon, color, enabled, showCheckbox,
             parts,       // 统一选择的 Parts
@@ -1744,6 +1776,7 @@ class ModulesManager {
             partConfig,
             editLayout: { columns: editColumns },
             cardLayout: { columns: cardColumns },
+            reminderConfig,  // 提醒配置
             displayOptions: { floatingBall: true, contextMenu: true, tabOrder: 99 }
         };
 
@@ -1751,6 +1784,362 @@ class ModulesManager {
         this.closeModal();
         this.render();
         this.showToast('模块已保存');
+    }
+
+    // 加载提醒配置到UI
+    loadReminderConfig(module) {
+        const enabled = module?.reminderConfig?.enabled || false;
+        const config = module?.reminderConfig || {};
+
+        // 设置启用状态
+        document.getElementById('moduleReminderEnabled').checked = enabled;
+
+        // 显示/隐藏配置区域
+        const section = document.getElementById('reminderConfigSection');
+        if (section) {
+            section.style.display = enabled ? 'block' : 'none';
+        }
+
+        // 填充时间字段下拉框
+        this.populateReminderFieldOptions(module?.parts || []);
+
+        // 设置配置值
+        document.getElementById('moduleReminderField').value = config.triggerField || '';
+        document.getElementById('moduleReminderAdvance').value = config.advanceTime || 30;
+        document.getElementById('moduleReminderRepeat').value = config.repeatInterval || 0;
+        document.getElementById('moduleReminderOnlyIncomplete').checked = config.onlyIncomplete !== false;
+        document.getElementById('moduleReminderTitleTemplate').value = config.notificationTemplate?.title || '{title}';
+        document.getElementById('moduleReminderBodyTemplate').value = config.notificationTemplate?.body || '截止时间：{targetDate}';
+    }
+
+    // 填充时间字段选项
+    populateReminderFieldOptions(partIds) {
+        const select = document.getElementById('moduleReminderField');
+        if (!select) return;
+
+        // 清空现有选项（保留第一个默认选项）
+        select.innerHTML = '<option value="" style="background: #24243e; color: white;">-- 选择时间字段 --</option>';
+
+        // 添加时间类型的 Part
+        partIds.forEach(partId => {
+            const part = this.parts[partId];
+            if (part && (part.type === 'date' || part.type === 'datetime')) {
+                const option = document.createElement('option');
+                option.value = partId;
+                option.textContent = `${part.icon || ''} ${part.label}`;
+                option.style.background = '#24243e';
+                option.style.color = 'white';
+                select.appendChild(option);
+            }
+        });
+    }
+
+    // 获取提醒配置
+    getReminderConfig() {
+        const enabled = document.getElementById('moduleReminderEnabled').checked;
+
+        if (!enabled) {
+            return { enabled: false };
+        }
+
+        return {
+            enabled: true,
+            triggerField: document.getElementById('moduleReminderField').value,
+            advanceTime: parseInt(document.getElementById('moduleReminderAdvance').value) || 30,
+            repeatInterval: parseInt(document.getElementById('moduleReminderRepeat').value) || 0,
+            onlyIncomplete: document.getElementById('moduleReminderOnlyIncomplete').checked,
+            notificationTemplate: {
+                title: document.getElementById('moduleReminderTitleTemplate').value || '{title}',
+                body: document.getElementById('moduleReminderBodyTemplate').value || '截止时间：{targetDate}'
+            }
+        };
+    }
+
+    // 设置模板自动补全
+    setupTemplateAutocomplete(inputId, dropdownId) {
+        const input = document.getElementById(inputId);
+        const dropdown = document.getElementById(dropdownId);
+        if (!input || !dropdown) return;
+
+        let selectedIndex = -1;
+
+        // 监听输入
+        input.addEventListener('input', (e) => {
+            const value = e.target.value;
+            const cursorPos = e.target.selectionStart;
+
+            // 检查光标前是否有 @
+            const textBeforeCursor = value.substring(0, cursorPos);
+            const atIndex = textBeforeCursor.lastIndexOf('@');
+
+            if (atIndex !== -1) {
+                const searchText = textBeforeCursor.substring(atIndex + 1);
+                this.showPartAutocomplete(dropdown, searchText, (partId, partLabel) => {
+                    // 替换 @ 和搜索文本为 {partId}
+                    const before = value.substring(0, atIndex);
+                    const after = value.substring(cursorPos);
+                    input.value = before + `{${partId}}` + after;
+                    dropdown.style.display = 'none';
+                    selectedIndex = -1;
+
+                    // 设置光标位置
+                    const newCursorPos = atIndex + partId.length + 2;
+                    input.setSelectionRange(newCursorPos, newCursorPos);
+                    input.focus();
+                });
+            } else {
+                dropdown.style.display = 'none';
+                selectedIndex = -1;
+            }
+        });
+
+        // 键盘导航
+        input.addEventListener('keydown', (e) => {
+            if (dropdown.style.display === 'none') return;
+
+            const items = dropdown.querySelectorAll('.template-autocomplete-item');
+            if (items.length === 0) return;
+
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                selectedIndex = (selectedIndex + 1) % items.length;
+                this.updateAutocompleteSelection(items, selectedIndex);
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                selectedIndex = selectedIndex <= 0 ? items.length - 1 : selectedIndex - 1;
+                this.updateAutocompleteSelection(items, selectedIndex);
+            } else if (e.key === 'Enter' && selectedIndex >= 0) {
+                e.preventDefault();
+                items[selectedIndex].click();
+            } else if (e.key === 'Escape') {
+                dropdown.style.display = 'none';
+                selectedIndex = -1;
+            }
+        });
+
+        // 点击外部关闭
+        document.addEventListener('click', (e) => {
+            if (!input.contains(e.target) && !dropdown.contains(e.target)) {
+                dropdown.style.display = 'none';
+                selectedIndex = -1;
+            }
+        });
+    }
+
+    // 显示 Part 自动补全列表
+    showPartAutocomplete(dropdown, searchText, onSelect) {
+        const parts = this.getSelectedModuleParts();
+        const filteredParts = parts
+            .map(partId => this.parts[partId])
+            .filter(part => {
+                if (!part) return false;
+                const search = searchText.toLowerCase();
+                return part.label.toLowerCase().includes(search) ||
+                    part.id.toLowerCase().includes(search);
+            });
+
+        if (filteredParts.length === 0) {
+            dropdown.style.display = 'none';
+            return;
+        }
+
+        dropdown.innerHTML = filteredParts.map(part => `
+            <div class="template-autocomplete-item" data-part-id="${part.id}">
+                <span class="part-icon">${part.icon || '📝'}</span>
+                <span class="part-label">${part.label}</span>
+                <span class="part-id">{${part.id}}</span>
+            </div>
+        `).join('');
+
+        dropdown.style.display = 'block';
+
+        // 绑定点击事件
+        dropdown.querySelectorAll('.template-autocomplete-item').forEach(item => {
+            item.addEventListener('click', () => {
+                const partId = item.dataset.partId;
+                const partLabel = item.querySelector('.part-label').textContent;
+                onSelect(partId, partLabel);
+            });
+        });
+    }
+
+    // 更新自动补全选中状态
+    updateAutocompleteSelection(items, selectedIndex) {
+        items.forEach((item, index) => {
+            if (index === selectedIndex) {
+                item.classList.add('active');
+                item.scrollIntoView({ block: 'nearest' });
+            } else {
+                item.classList.remove('active');
+            }
+        });
+    }
+
+    // 添加新的日期预设项
+    addDatePresetItem(preset = { label: '', type: 'relative', minutes: 10 }) {
+        const container = document.getElementById('datePresetsContainer');
+        if (!container) return;
+
+        const item = document.createElement('div');
+        item.className = 'date-preset-item';
+        item.style.display = 'flex';
+        item.style.gap = '8px';
+        item.style.alignItems = 'center';
+
+        // 兼容旧数据
+        if (!preset.type) {
+            preset.type = 'relative';
+            if (preset.minutes === undefined) preset.minutes = 10;
+        }
+
+        item.innerHTML = `
+            <input type="text" class="form-input preset-label" placeholder="标签" value="${preset.label || ''}" style="width: 120px;">
+            
+            <select class="form-input preset-type" style="width: 80px;">
+                <option value="relative" ${preset.type === 'relative' ? 'selected' : ''}>相对</option>
+                <option value="absolute" ${preset.type === 'absolute' ? 'selected' : ''}>绝对</option>
+            </select>
+
+            <!-- 相对时间配置 -->
+            <div class="preset-config-relative" style="display: ${preset.type === 'relative' ? 'flex' : 'none'}; align-items: center; gap: 4px; flex: 1;">
+                <input type="number" class="form-input preset-minutes" placeholder="分钟" value="${preset.minutes || 0}" style="width: 60px;">
+                <span style="font-size: 11px; color: rgba(255,255,255,0.5);">分后</span>
+            </div>
+
+            <!-- 绝对时间配置 -->
+            <div class="preset-config-absolute" style="display: ${preset.type === 'absolute' ? 'flex' : 'none'}; align-items: center; gap: 8px; flex: 1;">
+                <input type="time" class="form-input preset-time" value="${preset.time || '09:00'}" style="width: 90px;">
+                <label style="display: flex; align-items: center; gap: 4px; font-size: 12px; cursor: pointer;">
+                    <input type="checkbox" class="preset-day-offset" ${preset.dayOffset === 1 ? 'checked' : ''}>
+                    <span style="color: rgba(255,255,255,0.7);">+1天</span>
+                </label>
+            </div>
+
+            <button type="button" class="btn-icon delete-preset" title="删除" style="color: #ff6b6b; padding: 4px;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+            </button>
+        `;
+
+        // 绑定类型切换事件
+        const typeSelect = item.querySelector('.preset-type');
+        const relativeConfig = item.querySelector('.preset-config-relative');
+        const absoluteConfig = item.querySelector('.preset-config-absolute');
+
+        typeSelect.addEventListener('change', () => {
+            if (typeSelect.value === 'relative') {
+                relativeConfig.style.display = 'flex';
+                absoluteConfig.style.display = 'none';
+            } else {
+                relativeConfig.style.display = 'none';
+                absoluteConfig.style.display = 'flex';
+            }
+        });
+
+        // 绑定删除事件
+        const deleteBtn = item.querySelector('.delete-preset');
+        if (deleteBtn) {
+            deleteBtn.addEventListener('click', () => {
+                item.remove();
+            });
+        }
+
+        container.appendChild(item);
+    }
+
+    // 渲染日期预设列表
+    renderDatePresets(presets) {
+        const container = document.getElementById('datePresetsContainer');
+        if (!container) return;
+
+        container.innerHTML = '';
+
+        // 如果没有预设，添加默认的
+        if (!presets || presets.length === 0) {
+            this.addDatePresetItem({ label: '10分钟后', type: 'relative', minutes: 10 });
+            this.addDatePresetItem({ label: '30分钟后', type: 'relative', minutes: 30 });
+            this.addDatePresetItem({ label: '1小时后', type: 'relative', minutes: 60 });
+            this.addDatePresetItem({ label: '明天9点', type: 'absolute', time: '09:00', dayOffset: 1 });
+        } else {
+            presets.forEach(preset => this.addDatePresetItem(preset));
+        }
+    }
+
+    // 更新 loadReminderConfig
+    loadReminderConfig(module) {
+        const enabled = module?.reminderConfig?.enabled || false;
+        const config = module?.reminderConfig || {};
+
+        // 设置启用状态
+        const enabledCheckbox = document.getElementById('moduleReminderEnabled');
+        if (enabledCheckbox) enabledCheckbox.checked = enabled;
+
+        // 显示/隐藏配置区域
+        const section = document.getElementById('reminderConfigSection');
+        if (section) {
+            section.style.display = enabled ? 'block' : 'none';
+        }
+
+        // 填充时间字段下拉框
+        this.populateReminderFieldOptions(module?.parts || []);
+
+        // 设置配置值
+        const setVal = (id, val) => {
+            const el = document.getElementById(id);
+            if (el) el.value = val;
+        };
+        const setCheck = (id, val) => {
+            const el = document.getElementById(id);
+            if (el) el.checked = val;
+        };
+
+        setVal('moduleReminderField', config.triggerField || '');
+        setVal('moduleReminderAdvance', config.advanceTime || 30);
+        setVal('moduleReminderRepeat', config.repeatInterval || 0);
+        setCheck('moduleReminderOnlyIncomplete', config.onlyIncomplete !== false);
+        setVal('moduleReminderTitleTemplate', config?.notificationTemplate?.title || '{title}');
+        setVal('moduleReminderBodyTemplate', config?.notificationTemplate?.body || '截止时间：{targetDate}');
+
+        // 加载日期预设
+        this.renderDatePresets(config.datePresets);
+    }
+
+    // 更新 getReminderConfig
+    getReminderConfig() {
+        const enabledCheckbox = document.getElementById('moduleReminderEnabled');
+        if (!enabledCheckbox || !enabledCheckbox.checked) {
+            return { enabled: false };
+        }
+
+        // 获取所有预设
+        const presets = [];
+        document.querySelectorAll('#datePresetsContainer .date-preset-item').forEach(item => {
+            const label = item.querySelector('.preset-label').value.trim();
+            const type = item.querySelector('.preset-type').value;
+
+            if (label) {
+                const preset = { label, type };
+                if (type === 'relative') {
+                    preset.minutes = parseInt(item.querySelector('.preset-minutes').value) || 0;
+                } else {
+                    preset.time = item.querySelector('.preset-time').value || '09:00';
+                    preset.dayOffset = item.querySelector('.preset-day-offset').checked ? 1 : 0;
+                }
+                presets.push(preset);
+            }
+        });
+
+        return {
+            enabled: true,
+            triggerField: document.getElementById('moduleReminderField').value,
+            advanceTime: parseInt(document.getElementById('moduleReminderAdvance').value) || 30,
+            repeatInterval: parseInt(document.getElementById('moduleReminderRepeat').value) || 0,
+            onlyIncomplete: document.getElementById('moduleReminderOnlyIncomplete').checked,
+            notificationTemplate: {
+                title: document.getElementById('moduleReminderTitleTemplate').value || '{title}',
+                body: document.getElementById('moduleReminderBodyTemplate').value || '截止时间：{targetDate}'
+            },
+            datePresets: presets
+        };
     }
 
     async deleteModule(moduleId) {
@@ -1784,9 +2173,9 @@ class ModulesManager {
 
         if (modulesArray.length === 0) {
             list.innerHTML = '';
-            empty.style.display = 'block';
+            if (empty) empty.style.display = 'block';
         } else {
-            empty.style.display = 'none';
+            if (empty) empty.style.display = 'none';
             list.innerHTML = modulesArray.map(module => this.renderModuleCard(module)).join('');
             this.bindModuleEvents();
         }
@@ -1880,15 +2269,14 @@ class ModulesManager {
                             ${module.icon} ${module.name}
                             <span class="rule-status enabled">${partsCount} 个字段</span>
                         </div>
-                        <div class="rule-url">ID: ${module.id} · 颜色: ${module.color}</div>
                     </div>
-                    <div class="rule-actions" style="display: flex; align-items: center; gap: 8px;">
-                        <label class="toggle-switch" style="margin-right: 8px;" title="${isEnabled ? '点击禁用' : '点击启用'}">
+                    <div class="rule-actions">
+                        <label class="toggle-switch" style="transform: scale(0.8);">
                             <input type="checkbox" class="module-toggle-cb" data-id="${module.id}" ${isEnabled ? 'checked' : ''}>
                             <span class="toggle-slider"></span>
                         </label>
-                        <button class="btn btn-secondary btn-sm edit-module-btn" data-id="${module.id}">编辑</button>
-                        <button class="btn btn-danger btn-sm delete-module-btn" data-id="${module.id}">删除</button>
+                        <button class="btn-icon edit-module-btn" data-id="${module.id}">✏️</button>
+                        <button class="btn-icon delete-module-btn" data-id="${module.id}">🗑️</button>
                     </div>
                 </div>
             </div>

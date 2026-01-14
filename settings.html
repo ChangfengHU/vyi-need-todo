@@ -439,9 +439,73 @@
             background: var(--primary-gradient);
         }
 
+        /* 预设按钮 */
+        .btn-preset {
+            padding: 4px 8px;
+            border-radius: 4px;
+            background: rgba(102, 126, 234, 0.1);
+            border: 1px solid rgba(102, 126, 234, 0.3);
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 11px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-preset:hover {
+            background: rgba(102, 126, 234, 0.2);
+            color: white;
+            border-color: rgba(102, 126, 234, 0.5);
+        }
+
         .toggle-switch input:checked+.toggle-slider::before {
             transform: translateX(22px);
             background: white;
+        }
+
+        /* 模板自动补全下拉框 */
+        .template-autocomplete {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            max-height: 200px;
+            overflow-y: auto;
+            background: #1a1a2e;
+            border: 1px solid rgba(102, 126, 234, 0.3);
+            border-radius: 6px;
+            margin-top: 4px;
+            z-index: 1000;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        .template-autocomplete-item {
+            padding: 8px 12px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: background 0.2s;
+        }
+
+        .template-autocomplete-item:hover,
+        .template-autocomplete-item.active {
+            background: rgba(102, 126, 234, 0.2);
+        }
+
+        .template-autocomplete-item .part-icon {
+            font-size: 16px;
+        }
+
+        .template-autocomplete-item .part-label {
+            flex: 1;
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 13px;
+        }
+
+        .template-autocomplete-item .part-id {
+            color: rgba(255, 255, 255, 0.5);
+            font-size: 11px;
+            font-family: monospace;
         }
 
         /* 帮助信息 */
@@ -961,6 +1025,100 @@
                         <label class="form-label" style="margin-bottom: 0;">显示复选框</label>
                     </div>
                     <p class="form-hint">开启后，模块卡片左侧显示可勾选的复选框（如待办模块）</p>
+                </div>
+
+                <!-- 定时提醒配置 -->
+                <div class="form-group">
+                    <div class="toggle-group">
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="moduleReminderEnabled">
+                            <span class="toggle-slider"></span>
+                        </label>
+                        <label class="form-label" style="margin-bottom: 0;">启用定时提醒</label>
+                    </div>
+                    <p class="form-hint">基于时间类型字段自动提醒到期的文本块</p>
+                </div>
+
+                <!-- 提醒详细配置 -->
+                <div id="reminderConfigSection"
+                    style="display: none; padding: 16px; background: rgba(102, 126, 234, 0.05); border: 1px solid rgba(102, 126, 234, 0.2); border-radius: 8px; margin-bottom: 16px;">
+
+                    <!-- 预充日期快捷键配置 -->
+                    <div class="form-group"
+                        style="padding-bottom: 16px; border-bottom: 1px dashed rgba(255,255,255,0.1); margin-bottom: 16px;">
+                        <label class="form-label" style="display: flex; justify-content: space-between;">
+                            <span>日期快捷预设</span>
+                            <span style="font-size: 11px; color: rgba(255,255,255,0.5);">用于编辑时快速填入时间</span>
+                        </label>
+                        <div id="datePresetsContainer" style="display: flex; flex-direction: column; gap: 8px;">
+                            <!-- 动态加载预设项 -->
+                        </div>
+                        <button type="button" id="addPresetBtn" class="btn btn-secondary"
+                            style="width: 100%; margin-top: 8px; padding: 6px; font-size: 12px;">+ 添加预设</button>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">触发字段 *</label>
+                        <select id="moduleReminderField" class="form-input" style="background: #24243e; color: white;">
+                            <option value="" style="background: #24243e; color: white;">-- 选择时间字段 --</option>
+                        </select>
+                        <p class="form-hint">选择用于触发提醒的时间类型 Part</p>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">提前提醒（分钟）</label>
+                        <div style="display: flex; gap: 8px; align-items: center;">
+                            <input type="number" id="moduleReminderAdvance" class="form-input" value="30" min="0"
+                                max="1440" style="width: 100px;">
+                            <div class="preset-buttons" style="display: flex; gap: 4px;">
+                                <button type="button" class="btn-preset" data-value="0">准时</button>
+                                <button type="button" class="btn-preset" data-value="15">15分钟</button>
+                                <button type="button" class="btn-preset" data-value="30">30分钟</button>
+                                <button type="button" class="btn-preset" data-value="60">1小时</button>
+                                <button type="button" class="btn-preset" data-value="1440">1天</button>
+                            </div>
+                        </div>
+                        <p class="form-hint">在到期前多少分钟开始提醒（0 表示到期时提醒）</p>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">重复间隔（分钟）</label>
+                        <input type="number" id="moduleReminderRepeat" class="form-input" value="0" min="0" max="60">
+                        <p class="form-hint">每隔多少分钟重复提醒（0 表示只提醒一次）</p>
+                    </div>
+
+                    <div class="form-group">
+                        <div class="toggle-group">
+                            <label class="toggle-switch">
+                                <input type="checkbox" id="moduleReminderOnlyIncomplete" checked>
+                                <span class="toggle-slider"></span>
+                            </label>
+                            <label class="form-label" style="margin-bottom: 0;">仅提醒未完成项</label>
+                        </div>
+                        <p class="form-hint">如果模块有复选框，只提醒未勾选的项</p>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">通知标题模板</label>
+                        <div style="position: relative;">
+                            <input type="text" id="moduleReminderTitleTemplate" class="form-input"
+                                placeholder="输入 @ 选择字段">
+                            <div id="titleTemplateAutocomplete" class="template-autocomplete" style="display: none;">
+                            </div>
+                        </div>
+                        <p class="form-hint">输入 @ 可快速选择字段，如 @标题、@优先级</p>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">通知内容模板</label>
+                        <div style="position: relative;">
+                            <textarea id="moduleReminderBodyTemplate" class="form-input" rows="3"
+                                placeholder="输入 @ 选择字段&#10;例如：截止时间：@目标日期"></textarea>
+                            <div id="bodyTemplateAutocomplete" class="template-autocomplete" style="display: none;">
+                            </div>
+                        </div>
+                        <p class="form-hint">输入 @ 可快速选择字段</p>
+                    </div>
                 </div>
             </div>
             <div class="modal-footer">

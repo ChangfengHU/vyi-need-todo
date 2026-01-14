@@ -30,6 +30,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             });
             sendResponse({ success: true });
             break;
+        case 'triggerManualReminder':
+            triggerManualReminder(message.itemId, message.moduleId);
+            sendResponse({ success: true });
+            break;
     }
 });
 
@@ -345,27 +349,81 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
 // 检查并发送提醒
 async function checkAndSendReminders() {
     try {
-        const dueItems = await ReminderManager.checkDueReminders();
-        
+        const dueItems = await reminderManager.checkDueReminders();
+
         for (const { item, module } of dueItems) {
-            await ReminderManager.sendReminder(item, module);
+            await reminderManager.sendReminder(item, module);
         }
-        
+
         if (dueItems.length > 0) {
-            console.log(✅ 已发送  条提醒);
+            console.log(`✅ 已发送 ${dueItems.length} 条提醒`);
         }
     } catch (error) {
         console.error('❌ 检查提醒失败:', error);
     }
 }
 
+// 手动触发提醒
+async function triggerManualReminder(itemId, moduleId) {
+    try {
+        const result = await chrome.storage.local.get(['items', 'modules']);
+        const items = result.items || [];
+        const modules = result.modules || {};
+
+        const item = items.find(i => i.id === itemId);
+        const module = modules[moduleId];
+
+        if (item && module) {
+            // 立即发送提醒
+            await reminderManager.sendReminder(item, module);
+        }
+    } catch (error) {
+        console.error('❌ 手动触发提醒失败:', error);
+    }
+}
+
 // 监听通知按钮点击
 chrome.notifications.onButtonClicked.addListener(async (notificationId, buttonIndex) => {
-    if (buttonIndex === 0) {
-        await ReminderManager.snoozeReminder(notificationId, 10);
-        chrome.notifications.clear(notificationId);
-    } else if (buttonIndex === 1) {
-        await ReminderManager.dismissReminder(notificationId);
-        chrome.notifications.clear(notificationId);
+    if (notificationId.startsWith('reminder_')) {
+        if (buttonIndex === 0) {
+            // 查看 - 打开popup
+            await openPopupAndHighlight(notificationId);
+        } else if (buttonIndex === 1) {
+            // 稍后提醒
+            await reminderManager.snoozeReminder(notificationId, 10);
+            chrome.notifications.clear(notificationId);
+        }
     }
 });
+
+// 监听通知点击
+chrome.notifications.onClicked.addListener(async (notificationId) => {
+    if (notificationId.startsWith('reminder_')) {
+        await openPopupAndHighlight(notificationId);
+    }
+});
+
+// 打开 Popup 并高亮显示项目
+async function openPopupAndHighlight(notificationId) {
+    const itemId = notificationId.replace('reminder_', '');
+
+    // 设置高亮 ID，Popup 打开时会检查
+    await chrome.storage.local.set({ highlightItemId: itemId });
+
+    // 尝试打开 Popup
+    try {
+        await chrome.action.openPopup();
+    } catch (e) {
+        console.warn('Open popup failed, fallback to window creation', e);
+        // 降级方案：打开新窗口
+        chrome.windows.create({
+            url: chrome.runtime.getURL('popup.html'),
+            type: 'popup',
+            width: 800,
+            height: 600
+        });
+    }
+
+    chrome.notifications.clear(notificationId);
+}
+
