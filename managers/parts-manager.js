@@ -5,24 +5,81 @@
 let currentEditingPartId = null;
 let allModules = {};
 
+const ICON_OPTIONS = [
+    '📥', '📅', '📝', '🐛', '🎯', '📊', '💡', '🔧', '📦', '🚀', '⭐', '🎨', '📱', '💻', '🌟', '🔔',
+    '✅', '🕙', '📍', '📌', '📎', '🔍', '⚙️', '🛠️', '🏗️', '🧪', '🧬', '🛡️', '🔑', '🏷️', '🏷️', '💎',
+    '📁', '📂', '📜', '📄', '📝', '🗓️', '📈', '📉', '🔥', '⚡', '🌈', '☀', '🌙', '☁️', '🌊', '🌳'
+];
+
 // 初始化
 document.addEventListener('DOMContentLoaded', async () => {
     console.log('Parts Manager: DOM loaded');
     console.log('Parts Manager: Functions available:', {
-        getParts: typeof getParts,
-        getModules: typeof getModules,
-        savePart: typeof savePart
+        getParts: typeof ModularStorage.getParts,
+        getModules: typeof ModularStorage.getModules,
+        savePart: typeof ModularStorage.savePart
     });
 
-    await loadModules();
-    await renderParts();
+    try {
+        await loadModules();
+        await renderParts();
+    } catch (error) {
+        console.error('初始化失败:', error);
+    }
+    // 确保图标选择器总是被渲染
+    renderIconPicker();
 });
+
+/**
+ * 渲染图标选择器
+ */
+function renderIconPicker() {
+    const picker = document.getElementById('iconPicker');
+    picker.innerHTML = ICON_OPTIONS.map(icon => `
+        <div class="icon-option" onclick="selectIcon('${icon}')">${icon}</div>
+    `).join('');
+}
+
+/**
+ * 选择图标
+ */
+function selectIcon(icon) {
+    document.querySelectorAll('.icon-option').forEach(el => {
+        el.classList.remove('selected');
+        if (el.textContent === icon) {
+            el.classList.add('selected');
+        }
+    });
+
+    // 更新预览
+    const preview = document.getElementById('selectedIconPreview');
+    if (preview) {
+        preview.textContent = icon;
+    }
+
+    // 关闭弹窗
+    const popover = document.getElementById('iconPickerPopover');
+    if (popover) {
+        popover.style.display = 'none';
+    }
+}
+
+/**
+ * 切换图标选择器显示
+ */
+function toggleIconPicker() {
+    const popover = document.getElementById('iconPickerPopover');
+    if (popover) {
+        const isHidden = popover.style.display === 'none';
+        popover.style.display = isHidden ? 'block' : 'none';
+    }
+}
 
 /**
  * 加载所有模块（用于 module-reference 配置）
  */
 async function loadModules() {
-    allModules = await getModules();
+    allModules = await ModularStorage.getModules();
     updateModuleSelect();
 }
 
@@ -46,7 +103,7 @@ function updateModuleSelect() {
  */
 async function renderParts() {
     const container = document.getElementById('partsContainer');
-    const parts = await getParts();
+    const parts = await ModularStorage.getParts();
 
     if (Object.keys(parts).length === 0) {
         container.innerHTML = `
@@ -62,7 +119,7 @@ async function renderParts() {
     container.innerHTML = '';
 
     for (const [id, part] of Object.entries(parts)) {
-        const references = await getPartReferences(id);
+        const references = await ModularStorage.getPartReferences(id);
         const card = createPartCard(part, references);
         container.appendChild(card);
     }
@@ -109,9 +166,12 @@ function createPartCard(part, references) {
 
     card.innerHTML = `
         <div class="part-header">
-            <div>
-                <h3 class="part-title">${part.label}</h3>
-                <span class="part-type">${typeLabels[part.type] || part.type}</span>
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="font-size: 20px;">${part.icon || '🏷️'}</span>
+                <div>
+                    <h3 class="part-title">${part.label}</h3>
+                    <span class="part-type">${typeLabels[part.type] || part.type}</span>
+                </div>
             </div>
         </div>
         <div class="part-meta">ID: <code>${part.id}</code></div>
@@ -136,7 +196,9 @@ function showAddPartModal() {
     document.getElementById('modalTitle').textContent = '新增 Part';
     document.getElementById('partForm').reset();
     document.getElementById('partId').disabled = false;
-    handleTypeChange();
+    document.getElementById('iconPickerPopover').style.display = 'none';
+    selectIcon('🏷️');
+
     document.getElementById('partModal').style.display = 'flex';
     console.log('Modal should be visible now');
 }
@@ -146,7 +208,7 @@ function showAddPartModal() {
  */
 async function editPart(partId) {
     currentEditingPartId = partId;
-    const part = await getPart(partId);
+    const part = await ModularStorage.getPart(partId);
 
     if (!part) {
         alert('Part 不存在');
@@ -161,6 +223,9 @@ async function editPart(partId) {
     document.getElementById('partRequired').checked = part.required;
     document.getElementById('partPlaceholder').value = part.placeholder || '';
     document.getElementById('partDefaultValue').value = part.defaultValue || '';
+
+    document.getElementById('iconPickerPopover').style.display = 'none';
+    selectIcon(part.icon || '🏷️');
 
     // 处理选项
     if (part.type === 'select' || part.type === 'multiselect') {
@@ -296,6 +361,7 @@ async function handleSavePart() {
         const partData = {
             id,
             label,
+            icon: document.getElementById('selectedIconPreview').textContent,
             type,
             required,
             placeholder,
@@ -320,7 +386,7 @@ async function handleSavePart() {
             };
         }
 
-        await savePart(partData); // 调用 modular-storage.js 的 API
+        await ModularStorage.savePart(partData); // 调用 modular-storage.js 的 API
         closePartModal();
         await renderParts();
     } catch (error) {
@@ -333,8 +399,8 @@ async function handleSavePart() {
  * 确认删除 Part
  */
 async function confirmDeletePart(partId) {
-    const part = await getPart(partId);
-    const references = await getPartReferences(partId);
+    const part = await ModularStorage.getPart(partId);
+    const references = await ModularStorage.getPartReferences(partId);
 
     if (references.count > 0) {
         alert(`无法删除：Part "${part.label}" 正在被 ${references.count} 个模块使用。\n\n使用的模块: ${references.modules.map(m => m.name).join(', ')}`);
@@ -343,7 +409,7 @@ async function confirmDeletePart(partId) {
 
     if (confirm(`确定要删除 Part "${part.label}" 吗？此操作无法撤销。`)) {
         try {
-            await deletePart(partId);
+            await ModularStorage.deletePart(partId);
             await renderParts();
         } catch (error) {
             alert('删除失败: ' + error.message);

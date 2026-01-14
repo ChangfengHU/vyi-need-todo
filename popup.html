@@ -28,52 +28,9 @@
       </div>
     </header>
 
-    <!-- 智能录入提示横幅 -->
-    <div class="smart-extract-banner" id="smartExtractBanner" style="display: none;">
-      <div class="smart-extract-header">
-        <span class="smart-extract-icon">🤖</span>
-        <span class="smart-extract-title">检测到需求页面</span>
-      </div>
-      <div class="smart-extract-content">
-        <div class="smart-extract-field">
-          <label>标题</label>
-          <input type="text" id="extractTitle" class="smart-extract-input" placeholder="加载中..." style="background: rgba(48, 43, 99, 0.6) !important; color: rgba(255, 255, 255, 0.9) !important;">
-        </div>
-        <div class="smart-extract-field">
-          <label>状态</label>
-          <input type="text" id="extractStatus" class="smart-extract-input" placeholder="加载中..." style="background: rgba(48, 43, 99, 0.6) !important; color: rgba(255, 255, 255, 0.9) !important;">
-        </div>
-        <div class="smart-extract-field">
-          <label>上线目标</label>
-          <input type="text" id="extractTargetDate" class="smart-extract-input" placeholder="加载中..." style="background: rgba(48, 43, 99, 0.6) !important; color: rgba(255, 255, 255, 0.9) !important;">
-        </div>
-        <div class="smart-extract-field">
-          <label>来源URL</label>
-          <input type="text" id="extractSourceUrl" class="smart-extract-input" readonly style="background: rgba(48, 43, 99, 0.6) !important; color: rgba(255, 255, 255, 0.9) !important;">
-        </div>
-      </div>
-      <button class="smart-extract-btn" id="smartExtractBtn">
-        <span>📥</span> 一键录入需求
-      </button>
-    </div>
-
     <!-- 导航标签 -->
-    <nav class="tab-nav">
-      <button class="tab-btn active" data-tab="todos">
-        <span class="tab-icon">📋</span>
-        <span class="tab-text">待办</span>
-        <span class="tab-count" id="todoCount">0</span>
-      </button>
-      <button class="tab-btn" data-tab="requirements">
-        <span class="tab-icon">📦</span>
-        <span class="tab-text">需求</span>
-        <span class="tab-count" id="reqCount">0</span>
-      </button>
-      <button class="tab-btn" data-tab="notes">
-        <span class="tab-icon">📝</span>
-        <span class="tab-text">笔记</span>
-        <span class="tab-count" id="noteCount">0</span>
-      </button>
+    <nav class="tab-nav" id="tabNav">
+      <!-- 动态生成按钮 -->
     </nav>
 
     <!-- 搜索栏 -->
@@ -87,51 +44,8 @@
     </div>
 
     <!-- 主内容区 -->
-    <main class="main-content">
-      <!-- 待办事项 -->
-      <section class="content-section active" id="todosSection">
-        <div class="section-header">
-          <div class="filter-tabs">
-            <button class="filter-btn active" data-filter="all">全部</button>
-            <button class="filter-btn" data-filter="pending">待完成</button>
-            <button class="filter-btn" data-filter="completed">已完成</button>
-          </div>
-        </div>
-        <div class="items-list" id="todosList"></div>
-        <div class="empty-state" id="todosEmpty">
-          <div class="empty-icon">🎯</div>
-          <p class="empty-text">还没有待办事项</p>
-          <p class="empty-hint">点击下方按钮添加你的第一个任务</p>
-        </div>
-      </section>
-
-      <!-- 需求管理 -->
-      <section class="content-section" id="requirementsSection">
-        <div class="section-header">
-          <div class="filter-tabs">
-            <button class="filter-btn active" data-filter="all">全部</button>
-            <button class="filter-btn" data-filter="pending">待开发</button>
-            <button class="filter-btn" data-filter="in-progress">开发中</button>
-            <button class="filter-btn" data-filter="completed">已完成</button>
-          </div>
-        </div>
-        <div class="items-list" id="requirementsList"></div>
-        <div class="empty-state" id="requirementsEmpty">
-          <div class="empty-icon">📦</div>
-          <p class="empty-text">还没有需求记录</p>
-          <p class="empty-hint">添加需求或从页面智能录入</p>
-        </div>
-      </section>
-
-      <!-- 快速笔记 -->
-      <section class="content-section" id="notesSection">
-        <div class="items-list notes-grid" id="notesList"></div>
-        <div class="empty-state" id="notesEmpty">
-          <div class="empty-icon">💡</div>
-          <p class="empty-text">随时记录你的想法</p>
-          <p class="empty-hint">点击下方按钮快速添加笔记</p>
-        </div>
-      </section>
+    <main class="main-content" id="mainContent">
+      <!-- 动态生成内容区块 -->
     </main>
 
     <!-- 添加按钮 -->
@@ -147,7 +61,7 @@
   <div class="modal-overlay" id="modalOverlay">
     <div class="modal" id="modal">
       <div class="modal-header">
-        <h2 class="modal-title" id="modalTitle">添加待办</h2>
+        <h2 class="modal-title" id="modalTitle">添加记录</h2>
         <button class="modal-close" id="modalClose">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -179,7 +93,26 @@
     </div>
   </div>
 
-  <script src="storage.js"></script>
+  <!-- 全屏编辑模态框 -->
+  <div class="modal-overlay" id="fullscreenEditOverlay" style="background: rgba(0,0,0,0.9);">
+    <div class="modal" style="max-width: 95vw; width: 800px; max-height: 90vh; height: 80vh;">
+      <div class="modal-header">
+        <h2 class="modal-title" id="fullscreenEditTitle">全屏编辑</h2>
+        <button class="modal-close" id="fullscreenEditClose">&times;</button>
+      </div>
+      <div class="modal-body" style="flex: 1; display: flex; flex-direction: column; padding: 8px;">
+        <textarea id="fullscreenEditTextarea" class="form-input"
+          style="flex: 1; resize: none; font-size: 14px; line-height: 1.6;"></textarea>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" id="fullscreenEditCancel">取消</button>
+        <button class="btn btn-primary" id="fullscreenEditSave">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="storage/modular-storage.js"></script>
+  <script src="utils/part-renderer.js"></script>
   <script src="popup.js"></script>
 </body>
 

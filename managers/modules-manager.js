@@ -4,23 +4,31 @@
 
 let currentEditingModuleId = null;
 let allParts = {};
+let allModules = {};
 let currentLayoutType = 'vertical';
 let selectedParts = [];
 
-const ICON_OPTIONS = ['📥', '📅', '📝', '🐛', '🎯', '📊', '💡', '🔧', '📦', '🚀', '⭐', '🎨', '📱', '💻', '🌟', '🔔'];
+const ICON_OPTIONS = [
+    '📥', '📅', '📝', '🐛', '🎯', '📊', '💡', '🔧', '📦', '🚀', '⭐', '🎨', '📱', '💻', '🌟', '🔔',
+    '✅', '🕙', '📍', '📌', '📎', '🔍', '⚙️', '🛠️', '🏗️', '🧪', '🧬', '🛡️', '🔑', '🏷️', '🏷️', '💎',
+    '📁', '📂', '📜', '📄', '📝', '🗓️', '📈', '📉', '🔥', '⚡', '🌈', '☀', '🌙', '☁️', '🌊', '🌳'
+];
 
 // 初始化
 document.addEventListener('DOMContentLoaded', async () => {
-    await loadParts();
-    await renderModules();
+    try {
+        await loadMetadata();
+        await renderModules();
+    } catch (error) {
+        console.error('初始化失败:', error);
+    }
+    // 确保图标选择器总是被渲染
     renderIconPicker();
 });
 
-/**
- * 加载所有 Parts
- */
-async function loadParts() {
-    allParts = await getParts();
+async function loadMetadata() {
+    allParts = await ModularStorage.getParts();
+    allModules = await ModularStorage.getModules();
 }
 
 /**
@@ -28,7 +36,7 @@ async function loadParts() {
  */
 async function renderModules() {
     const container = document.getElementById('modulesContainer');
-    const modules = await getModules();
+    const modules = await ModularStorage.getModules();
 
     if (Object.keys(modules).length === 0) {
         container.innerHTML = `
@@ -107,6 +115,29 @@ function selectIcon(icon) {
             el.classList.add('selected');
         }
     });
+
+    // 更新预览
+    const preview = document.getElementById('selectedIconPreview');
+    if (preview) {
+        preview.textContent = icon;
+    }
+
+    // 关闭弹窗
+    const popover = document.getElementById('iconPickerPopover');
+    if (popover) {
+        popover.style.display = 'none';
+    }
+}
+
+/**
+ * 切换图标选择器显示
+ */
+function toggleIconPicker() {
+    const popover = document.getElementById('iconPickerPopover');
+    if (popover) {
+        const isHidden = popover.style.display === 'none';
+        popover.style.display = isHidden ? 'block' : 'none';
+    }
 }
 
 /**
@@ -128,10 +159,17 @@ function renderPartsSelector(selectedPartIds = []) {
         item.draggable = true;
         item.dataset.partId = id;
 
+        const isShowInCard = currentEditingModuleId ?
+            (allModules[currentEditingModuleId]?.partConfig?.[id]?.showInCard !== false) : true;
+
         item.innerHTML = `
             <input type="checkbox" id="part_${id}" ${isChecked ? 'checked' : ''} onchange="handlePartSelection()">
-            <label for="part_${id}" style="color: white; cursor: pointer; flex: 1;">${part.label} (${part.type})</label>
-            <span style="color: rgba(255, 255, 255, 0.4); font-size: 12px;">☰</span>
+            <label for="part_${id}" style="color: white; cursor: pointer; flex: 1;">${part.icon || ''} ${part.label} (${part.type})</label>
+            <div class="part-config-inline" style="display: ${isChecked ? 'flex' : 'none'};">
+                <input type="checkbox" class="show-in-card-toggle" id="show_card_${id}" ${isShowInCard ? 'checked' : ''}>
+                <label for="show_card_${id}" style="font-size: 11px; color: #aaa; cursor: pointer;">卡片展示</label>
+            </div>
+            <span style="color: rgba(255, 255, 255, 0.4); font-size: 12px; margin-left: 8px; cursor: move;">☰</span>
         `;
 
         container.appendChild(item);
@@ -192,6 +230,15 @@ function handlePartSelection() {
     if (currentLayoutType === 'grid') {
         updateGridPreview();
     }
+
+    // 更新配置项显示隐藏
+    document.querySelectorAll('#partsSelector .part-item').forEach(item => {
+        const isChecked = item.querySelector('input[type="checkbox"]').checked;
+        const configInline = item.querySelector('.part-config-inline');
+        if (configInline) {
+            configInline.style.display = isChecked ? 'flex' : 'none';
+        }
+    });
 }
 
 /**
@@ -254,6 +301,7 @@ function showAddModuleModal() {
     document.getElementById('moduleId').disabled = false;
     document.getElementById('moduleColor').value = '#6c5ce7';
 
+    document.getElementById('iconPickerPopover').style.display = 'none';
     selectIcon(ICON_OPTIONS[0]);
     renderPartsSelector([]);
     selectLayoutType('vertical');
@@ -266,7 +314,7 @@ function showAddModuleModal() {
  */
 async function editModule(moduleId) {
     currentEditingModuleId = moduleId;
-    const module = await getModule(moduleId);
+    const module = await ModularStorage.getModule(moduleId);
 
     if (!module) {
         alert('模块不存在');
@@ -281,9 +329,13 @@ async function editModule(moduleId) {
     document.getElementById('showInFloatingBall').checked = module.displayOptions.floatingBall;
     document.getElementById('showInContextMenu').checked = module.displayOptions.contextMenu;
 
+    document.getElementById('iconPickerPopover').style.display = 'none';
     selectIcon(module.icon);
     renderPartsSelector(module.parts);
     selectLayoutType(module.layout?.type || 'vertical');
+
+    // 选项
+    document.getElementById('showCheckbox').checked = module.options?.showCheckbox || false;
 
     document.getElementById('moduleModal').style.display = 'flex';
 }
@@ -342,10 +394,24 @@ async function handleSaveModule() {
                 contextMenu: document.getElementById('showInContextMenu').checked,
                 tabOrder: 99 // 默认排序
             },
+            options: {
+                showCheckbox: document.getElementById('showCheckbox').checked
+            },
             layout: {
                 type: currentLayoutType
-            }
+            },
+            partConfig: {}
         };
+
+        // 收集每个字段的配置
+        document.querySelectorAll('#partsSelector .part-item').forEach(item => {
+            const partId = item.dataset.partId;
+            const isChecked = item.querySelector('input[type="checkbox"]').checked;
+            if (isChecked) {
+                const showInCard = item.querySelector('.show-in-card-toggle').checked;
+                moduleData.partConfig[partId] = { showInCard };
+            }
+        });
 
         // 如果是网格布局，添加简单的布局配置
         if (currentLayoutType === 'grid') {
@@ -359,7 +425,8 @@ async function handleSaveModule() {
             });
         }
 
-        await saveModule(moduleData); // 调用 modular-storage.js 的 API
+        await ModularStorage.saveModule(moduleData); // 调用 modular-storage.js 的 API
+        await loadMetadata(); // 刷新本地缓存
         closeModuleModal();
         await renderModules();
     } catch (error) {
@@ -372,8 +439,8 @@ async function handleSaveModule() {
  * 确认删除模块
  */
 async function confirmDeleteModule(moduleId) {
-    const module = await getModule(moduleId);
-    const items = await getItems({ moduleId });
+    const module = await ModularStorage.getModule(moduleId);
+    const items = await ModularStorage.getItems({ moduleId });
 
     if (items.length > 0) {
         if (!confirm(`模块 "${module.name}" 包含 ${items.length} 条数据。\n\n确定要删除吗？删除后数据将无法恢复。`)) {
@@ -383,7 +450,7 @@ async function confirmDeleteModule(moduleId) {
 
     if (confirm(`确定要删除模块 "${module.name}" 吗？`)) {
         try {
-            await deleteModule(moduleId);
+            await ModularStorage.deleteModule(moduleId);
             await renderModules();
         } catch (error) {
             alert('删除失败: ' + error.message);

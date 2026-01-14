@@ -181,30 +181,94 @@
             box-sizing: border-box;
         }
 
-        .icon-picker {
+        .icon-selector-container {
+            position: relative;
+        }
+
+        .selected-icon-preview {
+            width: 48px;
+            height: 48px;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .selected-icon-preview:hover {
+            background: rgba(255, 255, 255, 0.12);
+            border-color: #667eea;
+        }
+
+        .icon-picker-popover {
+            position: absolute;
+            top: 56px;
+            left: 0;
+            z-index: 100;
+            background: #1a1a2e;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 12px;
+            padding: 12px;
+            width: 380px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+        }
+
+        .icon-picker-grid {
             display: grid;
-            grid-template-columns: repeat(8, 1fr);
-            gap: 8px;
-            margin-top: 8px;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 6px;
+            max-height: 280px;
+            overflow-y: auto;
+            padding-right: 4px;
+        }
+
+        /* 滚动条样式 */
+        .icon-picker-grid::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .icon-picker-grid::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
         }
 
         .icon-option {
-            padding: 12px;
+            padding: 8px;
             border: 2px solid transparent;
-            border-radius: 8px;
+            border-radius: 6px;
             cursor: pointer;
-            font-size: 24px;
+            font-size: 20px;
             text-align: center;
             transition: all 0.2s;
+            line-height: 1;
         }
 
         .icon-option:hover {
             background: rgba(255, 255, 255, 0.1);
+            transform: scale(1.1);
         }
 
         .icon-option.selected {
             border-color: #667eea;
             background: rgba(102, 126, 234, 0.2);
+        }
+
+        .part-config-inline {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-left: auto;
+            padding-right: 10px;
+        }
+
+        .part-config-inline input[type="checkbox"] {
+            margin: 0;
+            width: 14px;
+            height: 14px;
         }
 
         .parts-selector {
@@ -349,9 +413,19 @@
                         </div>
                     </div>
 
+
                     <div class="form-group">
-                        <label>选择图标</label>
-                        <div class="icon-picker" id="iconPicker"></div>
+                        <label>图标</label>
+                        <div class="icon-selector-container">
+                            <div class="selected-icon-preview" id="selectedIconPreview" onclick="toggleIconPicker()"
+                                title="点击选择图标">📥
+                            </div>
+                            <span style="color: rgba(255, 255, 255, 0.5); font-size: 12px; margin-left: 12px;">←
+                                点击图标打开图标库</span>
+                            <div class="icon-picker-popover" id="iconPickerPopover" style="display: none;">
+                                <div class="icon-picker-grid" id="iconPicker"></div>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="form-group">
@@ -373,6 +447,10 @@
                         <div class="checkbox-group">
                             <input type="checkbox" id="showInContextMenu" checked>
                             <label for="showInContextMenu">显示在右键菜单</label>
+                        </div>
+                        <div class="checkbox-group">
+                            <input type="checkbox" id="showCheckbox">
+                            <label for="showCheckbox">显示完成勾选框 (推荐待办模块开启)</label>
                         </div>
                     </div>
 

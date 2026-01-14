@@ -1,4 +1,4 @@
-/* =========================================
+﻿/* =========================================
    智能待办管理 - 设置页面脚本
    ========================================= */
 
@@ -410,14 +410,14 @@ class SettingsManager {
 
         // 验证 URL
         try {
-            new URL(testUrl);
+            new URL(targetUrl);
         } catch (e) {
             this.showToast('请输入有效的 URL', 'error');
             return;
         }
 
         // 打开新标签页
-        chrome.tabs.create({ url: testUrl, active: true }, (tab) => {
+        chrome.tabs.create({ url: targetUrl, active: true }, (tab) => {
             if (!tab || !tab.id) {
                 this.showToast('无法打开标签页', 'error');
                 return;
@@ -639,16 +639,62 @@ class SettingsManager {
 // Part 管理器
 // =====================================
 class PartsManager {
+    static ICON_OPTIONS = [
+        '📥', '📅', '📝', '🐛', '🎯', '📊', '💡', '🔧', '📦', '🚀', '⭐', '🎨', '📱', '💻', '🌟', '🔔',
+        '✅', '🕙', '📍', '📌', '📎', '🔍', '⚙️', '🛠️', '🏗️', '🧪', '🧬', '🛡️', '🔑', '🏷️', '💎', '📁',
+        '📂', '📜', '📄', '🗓️', '📈', '📉', '🔥', '⚡', '🌈', '☀️', '🌙', '☁️', '🌊', '🌳', '🌻', '🎀'
+    ];
+
     constructor() {
         this.parts = {};
+        this.searchQuery = '';
+        this.typeFilter = '';
         this.editingPartId = null;
         this.init();
     }
 
     async init() {
-        await this.loadParts();
+        try {
+            await this.loadParts();
+        } catch (error) {
+            console.warn('PartsManager: 加载数据失败:', error);
+        }
         this.bindEvents();
+        this.renderIconPicker();
         this.render();
+    }
+
+    renderIconPicker() {
+        const grid = document.getElementById('partIconGrid');
+        if (!grid) return;
+
+        grid.innerHTML = '';
+        PartsManager.ICON_OPTIONS.forEach(icon => {
+            const div = document.createElement('div');
+            div.className = 'icon-option';
+            div.style.cssText = 'padding: 8px; border: 2px solid transparent; border-radius: 6px; cursor: pointer; font-size: 20px; text-align: center; transition: all 0.2s;';
+            div.textContent = icon;
+            div.addEventListener('click', () => this.selectPartIcon(icon));
+            grid.appendChild(div);
+        });
+    }
+
+    toggleIconPicker() {
+        const picker = document.getElementById('partIconPicker');
+        if (picker) {
+            const isHidden = picker.style.display === 'none';
+            picker.style.display = isHidden ? 'block' : 'none';
+        }
+    }
+
+    selectPartIcon(icon) {
+        document.getElementById('partIcon').value = icon;
+        document.getElementById('partIconPreview').textContent = icon;
+        document.getElementById('partIconPicker').style.display = 'none';
+        document.querySelectorAll('#partIconGrid .icon-option').forEach(el => {
+            el.style.borderColor = el.textContent.trim() === icon ? '#667eea' : 'transparent';
+            el.style.background = el.textContent.trim() === icon ? 'rgba(102, 126, 234, 0.2)' : 'transparent';
+        });
     }
 
     async loadParts() {
@@ -671,6 +717,53 @@ class PartsManager {
         document.getElementById('partModalOverlay')?.addEventListener('click', (e) => {
             if (e.target.id === 'partModalOverlay') this.closeModal();
         });
+
+        // 图标选择器事件 (CSP 兼容)
+        document.getElementById('partIconPreview')?.addEventListener('click', () => this.toggleIconPicker());
+        // 类型切换时，显示/隐藏选项输入框
+        document.getElementById('partType')?.addEventListener('change', () => this.toggleOptionsVisibility());
+        // 添加选项按钮
+        document.getElementById('addOptionBtn')?.addEventListener('click', () => this.addPartOption());
+
+        // 搜索和筛选事件
+        const searchInput = document.getElementById('partSearchInput');
+        if (searchInput) {
+            let searchTimeout;
+            searchInput.addEventListener('input', (e) => {
+                clearTimeout(searchTimeout);
+                searchTimeout = setTimeout(() => {
+                    this.searchQuery = e.target.value.trim().toLowerCase();
+                    this.render();
+                }, 300);
+            });
+        }
+
+        const typeFilter = document.getElementById('partTypeFilter');
+        if (typeFilter) {
+            typeFilter.addEventListener('change', (e) => {
+                this.typeFilter = e.target.value;
+                this.render();
+            });
+        }
+
+        // ESC 键关闭模态框
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                const overlay = document.getElementById('partModalOverlay');
+                if (overlay && overlay.classList.contains('active')) {
+                    this.closeModal();
+                }
+            }
+        });
+    }
+
+    // 根据类型显示/隐藏选项输入框
+    toggleOptionsVisibility() {
+        const type = document.getElementById('partType').value;
+        const optionsGroup = document.getElementById('partOptionsGroup');
+        if (optionsGroup) {
+            optionsGroup.style.display = type === 'select' ? 'block' : 'none';
+        }
     }
 
     openModal(partId = null) {
@@ -680,19 +773,37 @@ class PartsManager {
         if (partId && this.parts[partId]) {
             const part = this.parts[partId];
             title.textContent = '编辑 Part';
+            // 这里可以移除 partIdGroup 的 block 显示，直接让 input disabled
+            const idGroup = document.getElementById('partIdGroup');
+            if (idGroup) idGroup.style.display = 'block';
+
             document.getElementById('partId').value = part.id;
             document.getElementById('partId').disabled = true;
             document.getElementById('partLabel').value = part.label;
             document.getElementById('partType').value = part.type;
             document.getElementById('partRequired').checked = part.required;
+            document.getElementById('partIcon').value = part.icon || '🏷️';
+            document.getElementById('partIconPreview').textContent = part.icon || '🏷️';
+            document.getElementById('partIconPreview').textContent = part.icon || '🏷️';
+            // 加载选项
+            this.renderPartOptions(part.config?.options || []);
         } else {
             title.textContent = '新增 Part';
+
+            // 新增时隐藏 ID 输入框
+            const idGroup = document.getElementById('partIdGroup');
+            if (idGroup) idGroup.style.display = 'none';
+
             document.getElementById('partId').value = '';
             document.getElementById('partId').disabled = false;
             document.getElementById('partLabel').value = '';
             document.getElementById('partType').value = 'text';
             document.getElementById('partRequired').checked = false;
+            document.getElementById('partIcon').value = '🏷️';
+            document.getElementById('partIconPreview').textContent = '🏷️';
+            this.renderPartOptions([]);
         }
+        this.toggleOptionsVisibility();
 
         document.getElementById('partModalOverlay').classList.add('active');
     }
@@ -703,27 +814,105 @@ class PartsManager {
     }
 
     async savePart() {
-        const id = document.getElementById('partId').value.trim();
+        let id = document.getElementById('partId').value.trim();
         const label = document.getElementById('partLabel').value.trim();
         const type = document.getElementById('partType').value;
         const required = document.getElementById('partRequired').checked;
+        const icon = document.getElementById('partIcon').value.trim() || '🏷️';
 
-        if (!id || !label) {
-            alert('ID 和显示名称不能为空');
+        if (!label) {
+            alert('显示名称不能为空');
             return;
         }
 
-        if (!/^[a-zA-Z0-9_]+$/.test(id)) {
-            alert('ID 只能包含字母、数字和下划线');
-            return;
+        // 如果 ID 为空（新增情况），自动生成
+        if (!id) {
+            // 生成规则: part_ + timestamp + random suffix to ensure uniqueness
+            id = `part_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+        } else {
+            // 如果是编辑，验证 ID 格式（虽然是 disabled 的，但为了安全）
+            if (!/^[a-zA-Z0-9_]+$/.test(id)) {
+                alert('ID 只能包含字母、数字和下划线');
+                return;
+            }
         }
 
-        this.parts[id] = { id, label, type, required, placeholder: '', defaultValue: '' };
+        // 保存选项配置（仅 select 类型，支持颜色）
+        const options = type === 'select' ? this.getPartOptions() : [];
+
+        this.parts[id] = {
+            id, label, type, required, icon,
+            placeholder: '', defaultValue: '',
+            config: type === 'select' ? { options } : {}
+        };
 
         await this.saveParts();
         this.closeModal();
         this.render();
         this.showToast('Part 已保存');
+    }
+
+    // 渲染选项列表
+    renderPartOptions(options) {
+        const container = document.getElementById('partOptionsList');
+        if (!container) return;
+        container.innerHTML = '';
+        options.forEach(opt => {
+            // 兼容旧数据（纯字符串）
+            const label = typeof opt === 'string' ? opt : opt.label;
+            const color = typeof opt === 'string' ? '#6c5ce7' : (opt.color || '#6c5ce7');
+            this.addPartOption(label, color);
+        });
+    }
+
+    // 添加选项行
+    addPartOption(label = '', color = null) {
+        const container = document.getElementById('partOptionsList');
+        if (!container) return;
+
+        // 如果没有指定颜色，随机分配一个
+        if (!color) {
+            const colors = [
+                '#FF6B6B', '#4ECDC4', '#45B7D1', '#96CEB4', '#FFEEAD',
+                '#D4A5A5', '#9B59B6', '#3498DB', '#E67E22', '#2ECC71'
+            ];
+            color = colors[container.children.length % colors.length];
+        }
+
+        const div = document.createElement('div');
+        div.className = 'option-item';
+        div.style.display = 'flex';
+        div.style.alignItems = 'center';
+        div.style.gap = '8px';
+        div.style.marginBottom = '6px';
+        div.innerHTML = `
+            <input type="color" class="option-color" value="${color}" style="width: 32px; height: 32px; padding: 0; border: none; border-radius: 4px; background: transparent; cursor: pointer;">
+            <input type="text" class="option-label form-input" value="${label}" placeholder="选项名称" style="flex: 1; margin: 0;">
+            <button type="button" class="btn-icon delete-option-btn" style="color: #ff6b6b; font-size: 18px; padding: 4px;">×</button>
+        `;
+
+        // 绑定删除事件
+        div.querySelector('.delete-option-btn').addEventListener('click', () => {
+            div.remove();
+        });
+
+        container.appendChild(div);
+    }
+
+    // 获取选项数据
+    getPartOptions() {
+        const container = document.getElementById('partOptionsList');
+        if (!container) return [];
+
+        const options = [];
+        container.querySelectorAll('.option-item').forEach(item => {
+            const label = item.querySelector('.option-label').value.trim();
+            const color = item.querySelector('.option-color').value;
+            if (label) {
+                options.push({ label, value: label, color });
+            }
+        });
+        return options;
     }
 
     async deletePart(partId) {
@@ -741,11 +930,28 @@ class PartsManager {
 
         if (!list) return;
 
-        const partsArray = Object.values(this.parts);
+        let partsArray = Object.values(this.parts);
+
+        // 应用搜索过滤
+        if (this.searchQuery) {
+            partsArray = partsArray.filter(part =>
+                part.label.toLowerCase().includes(this.searchQuery) ||
+                part.id.toLowerCase().includes(this.searchQuery)
+            );
+        }
+
+        // 应用类型过滤
+        if (this.typeFilter) {
+            partsArray = partsArray.filter(part => part.type === this.typeFilter);
+        }
 
         if (partsArray.length === 0) {
             list.innerHTML = '';
-            empty.style.display = 'block';
+            if (this.searchQuery || this.typeFilter) {
+                list.innerHTML = '<div style="grid-column: 1 / -1; text-align: center; padding: 40px; color: rgba(255,255,255,0.5);">未找到匹配的 Part</div>';
+            } else {
+                empty.style.display = 'block';
+            }
         } else {
             empty.style.display = 'none';
             list.innerHTML = partsArray.map(part => this.renderPartCard(part)).join('');
@@ -768,13 +974,14 @@ class PartsManager {
             'datetime': '日期时间', 'select': '下拉选择', 'multiselect': '多选',
             'number': '数字', 'url': 'URL'
         };
+        const icon = part.icon || '🏷️';
 
         return `
-            <div class="rule-card">
+            <div class="rule-card part-card">
                 <div class="rule-header">
                     <div class="rule-info">
                         <div class="rule-name">
-                            ${part.label}
+                            ${icon} ${part.label}
                             <span class="rule-status enabled">${typeLabels[part.type] || part.type}</span>
                         </div>
                         <div class="rule-url">ID: ${part.id} ${part.required ? '· 必填' : ''}</div>
@@ -801,6 +1008,12 @@ class PartsManager {
 // 模块管理器
 // =====================================
 class ModulesManager {
+    static ICON_OPTIONS = [
+        '📥', '📅', '📝', '🐛', '🎯', '📊', '💡', '🔧', '📦', '🚀', '⭐', '🎨', '📱', '💻', '🌟', '🔔',
+        '✅', '🕙', '📍', '📌', '📎', '🔍', '⚙️', '🛠️', '🏗️', '🧪', '🧬', '🛡️', '🔑', '🏷️', '💎', '📁',
+        '📂', '📜', '📄', '🗓️', '📈', '📉', '🔥', '⚡', '🌈', '☀️', '🌙', '☁️', '🌊', '🌳', '🌻', '🎀'
+    ];
+
     constructor() {
         this.modules = {};
         this.parts = {};
@@ -809,10 +1022,52 @@ class ModulesManager {
     }
 
     async init() {
-        await this.loadModules();
-        await this.loadParts();
+        try {
+            await this.loadModules();
+            await this.loadParts();
+        } catch (error) {
+            console.warn('ModulesManager: 加载数据失败，使用默认值:', error);
+        }
         this.bindEvents();
+        this.renderIconPicker();
         this.render();
+    }
+
+    renderIconPicker() {
+        const grid = document.getElementById('moduleIconGrid');
+        if (!grid) return;
+
+        grid.innerHTML = '';
+        ModulesManager.ICON_OPTIONS.forEach(icon => {
+            const div = document.createElement('div');
+            div.className = 'icon-option';
+            div.style.cssText = 'padding: 8px; border: 2px solid transparent; border-radius: 6px; cursor: pointer; font-size: 20px; text-align: center; transition: all 0.2s;';
+            div.textContent = icon;
+            div.addEventListener('click', () => this.selectModuleIcon(icon));
+            grid.appendChild(div);
+        });
+    }
+
+    toggleIconPicker() {
+        const picker = document.getElementById('moduleIconPicker');
+        if (picker) {
+            const isHidden = picker.style.display === 'none';
+            picker.style.display = isHidden ? 'block' : 'none';
+        }
+    }
+
+    selectModuleIcon(icon) {
+        // 更新隐藏输入框
+        document.getElementById('moduleIcon').value = icon;
+        // 更新预览
+        document.getElementById('moduleIconPreview').textContent = icon;
+        // 关闭弹窗
+        document.getElementById('moduleIconPicker').style.display = 'none';
+        // 更新选中状态
+        document.querySelectorAll('#moduleIconGrid .icon-option').forEach(el => {
+            el.style.borderColor = el.textContent.trim() === icon ? '#667eea' : 'transparent';
+            el.style.background = el.textContent.trim() === icon ? 'rgba(102, 126, 234, 0.2)' : 'transparent';
+        });
     }
 
     async loadModules() {
@@ -840,9 +1095,25 @@ class ModulesManager {
         document.getElementById('moduleModalOverlay')?.addEventListener('click', (e) => {
             if (e.target.id === 'moduleModalOverlay') this.closeModal();
         });
+
+        // 图标选择器事件 (CSP 兼容)
+        document.getElementById('moduleIconPreview')?.addEventListener('click', () => this.toggleIconPicker());
+
+        // ESC 键关闭模态框
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                const overlay = document.getElementById('moduleModalOverlay');
+                if (overlay && overlay.classList.contains('active')) {
+                    this.closeModal();
+                }
+            }
+        });
     }
 
-    openModal(moduleId = null) {
+    async openModal(moduleId = null) {
+        // 重新加载 Parts 以获取最新数据
+        this.parts = await ModularStorage.getParts();
+
         this.editingModuleId = moduleId;
         const title = document.getElementById('moduleModalTitle');
 
@@ -853,63 +1124,513 @@ class ModulesManager {
             document.getElementById('moduleId').disabled = true;
             document.getElementById('moduleName').value = module.name;
             document.getElementById('moduleIcon').value = module.icon;
+            document.getElementById('moduleIconPreview').textContent = module.icon;
             document.getElementById('moduleColor').value = module.color;
-            document.getElementById('moduleLayoutType').value = module.layout?.type || 'vertical';
-            this.renderPartsSelector(module.parts || []);
+            document.getElementById('moduleEditColumns').value = module.editLayout?.columns || 2;
+            document.getElementById('moduleCardColumns').value = module.cardLayout?.columns || 2;
+            document.getElementById('moduleEnabled').checked = module.enabled !== false;
+            document.getElementById('moduleShowCheckbox').checked = module.showCheckbox === true;
+            // 模块关联 Parts
+            this.renderModulePartsMultiSelect(module.parts || []);
+            // 编辑页面和卡片页面可以有不同的 Parts 顺序（但基于统一选择的 Parts）
+            this.renderEditPartsSelector(module.editParts || module.parts || [], module.partConfig || {});
+            this.renderCardPartsSelector(module.cardParts || module.parts || [], module.partConfig || {});
         } else {
             title.textContent = '新增模块';
             document.getElementById('moduleId').value = '';
             document.getElementById('moduleId').disabled = false;
             document.getElementById('moduleName').value = '';
             document.getElementById('moduleIcon').value = '📦';
+            document.getElementById('moduleIconPreview').textContent = '📦';
             document.getElementById('moduleColor').value = '#6c5ce7';
-            document.getElementById('moduleLayoutType').value = 'vertical';
-            this.renderPartsSelector([]);
+            document.getElementById('moduleEditColumns').value = '2';
+            document.getElementById('moduleCardColumns').value = '2';
+            document.getElementById('moduleEnabled').checked = true;
+            document.getElementById('moduleShowCheckbox').checked = false;
+            this.renderModulePartsMultiSelect([]);
+            this.renderEditPartsSelector([], {});
+            this.renderCardPartsSelector([], {});
         }
-
-        // 绑定布局类型变化事件
-        document.getElementById('moduleLayoutType').addEventListener('change', () => {
-            this.updateLayoutPreview();
-        });
 
         document.getElementById('moduleModalOverlay').classList.add('active');
     }
 
-    renderPartsSelector(selectedParts = []) {
-        const container = document.getElementById('modulePartsSelector');
+    // 渲染模块关联 Parts 多选列表
+    renderModulePartsMultiSelect(selectedParts = []) {
+        const container = document.getElementById('modulePartsMultiSelect');
         const partsArray = Object.values(this.parts);
 
         if (partsArray.length === 0) {
-            container.innerHTML = '<p style="color: rgba(255,255,255,0.5); text-align: center; padding: 20px;">还没有可用的 Parts，请先创建 Part</p>';
+            container.innerHTML = '<p style="color: rgba(255,255,255,0.5); font-size: 12px; margin: 0;">还没有可用的 Parts</p>';
             return;
         }
 
-        // 按照 selectedParts 的顺序排列，未选中的放后面
+        // 已选 Parts 排在前面
         const sortedParts = [
-            ...selectedParts.map(id => this.parts[id]).filter(p => p),
+            ...partsArray.filter(p => selectedParts.includes(p.id)),
             ...partsArray.filter(p => !selectedParts.includes(p.id))
         ];
 
-        container.innerHTML = sortedParts.map((part, index) => `
-            <div class="part-item" draggable="true" data-part-id="${part.id}" style="display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 6px; margin-bottom: 4px; background: rgba(255,255,255,0.03); cursor: move;">
-                <span style="color: rgba(255,255,255,0.3); font-size: 12px;">☰</span>
-                <input type="checkbox" id="part_${part.id}" value="${part.id}" ${selectedParts.includes(part.id) ? 'checked' : ''} style="width: auto;">
-                <label for="part_${part.id}" style="flex: 1; margin: 0; cursor: pointer; color: white;">
-                    ${part.label} <span style="color: rgba(255,255,255,0.5); font-size: 12px;">(${part.type})</span>
-                </label>
-            </div>
-        `).join('');
+        container.innerHTML = sortedParts.map(part => {
+            const isSelected = selectedParts.includes(part.id);
+            // 已选：紫色背景 + 亮边框，未选：灰暗背景 + 暗边框
+            const bg = isSelected ? 'rgba(108, 92, 231, 0.5)' : 'rgba(50, 50, 60, 0.5)';
+            const border = isSelected ? 'rgba(108, 92, 231, 0.9)' : 'rgba(80, 80, 100, 0.5)';
+            const textColor = isSelected ? 'white' : 'rgba(255,255,255,0.5)';
+            return `
+            <label style="display: flex; align-items: center; gap: 4px; padding: 5px 12px; background: ${bg}; border: 1px solid ${border}; border-radius: 16px; cursor: pointer; font-size: 12px; color: ${textColor}; transition: all 0.2s;">
+                <input type="checkbox" class="module-part-cb" data-part-id="${part.id}" ${isSelected ? 'checked' : ''} style="display: none;">
+                ${part.icon || ''} ${part.label}
+            </label>
+            `;
+        }).join('');
 
-        // 绑定拖拽事件
-        this.bindDragEvents();
+        this.bindModulePartsMultiSelectEvents();
+    }
 
-        // 绑定复选框变化事件以更新预览
-        container.querySelectorAll('input[type="checkbox"]').forEach(cb => {
-            cb.addEventListener('change', () => this.updateLayoutPreview());
+    // 绑定模块 Parts 多选事件
+    bindModulePartsMultiSelectEvents() {
+        document.querySelectorAll('#modulePartsMultiSelect label').forEach(label => {
+            label.addEventListener('click', (e) => {
+                e.preventDefault();
+                const cb = label.querySelector('input[type="checkbox"]');
+                cb.checked = !cb.checked;
+                // 更新样式
+                label.style.background = cb.checked ? 'rgba(108, 92, 231, 0.3)' : 'rgba(255,255,255,0.05)';
+                label.style.borderColor = cb.checked ? 'rgba(108, 92, 231, 0.6)' : 'rgba(255,255,255,0.1)';
+                // 重新渲染编辑和卡片配置
+                this.refreshLayoutSelectors();
+            });
+        });
+    }
+
+    // 获取选中的模块 Parts
+    getSelectedModuleParts() {
+        const parts = [];
+        document.querySelectorAll('#modulePartsMultiSelect .module-part-cb:checked').forEach(cb => {
+            parts.push(cb.dataset.partId);
+        });
+        return parts;
+    }
+
+    // 刷新编辑和卡片配置列表（基于统一选择的 Parts）
+    refreshLayoutSelectors() {
+        const selectedParts = this.getSelectedModuleParts();
+        // 保留现有的编辑/卡片配置中的项（如果还在选中列表中）
+        const currentEditParts = this.getEditParts().filter(id => id.startsWith('__spacer__') || selectedParts.includes(id));
+        const currentCardParts = this.getCardParts().filter(id => id.startsWith('__spacer__') || selectedParts.includes(id));
+        // 添加新选中但不在配置中的 Parts
+        const editPartsToRender = [...currentEditParts, ...selectedParts.filter(id => !currentEditParts.includes(id))];
+        const cardPartsToRender = [...currentCardParts, ...selectedParts.filter(id => !currentCardParts.includes(id))];
+
+        this.renderEditPartsSelector(editPartsToRender, this.getPartConfig());
+        this.renderCardPartsSelector(cardPartsToRender, this.getPartConfig());
+    }
+
+    renderEditPartsSelector(selectedParts = [], partConfig = {}) {
+        const container = document.getElementById('moduleEditPartsSelector');
+
+        // 只显示统一选择的 Parts（包括占位符）
+        if (selectedParts.length === 0) {
+            container.innerHTML = '<p style="color: rgba(255,255,255,0.5); text-align: center; padding: 12px; font-size: 11px;">请先在上方选择模块关联的 Parts</p>';
+            return;
+        }
+
+        let html = '';
+        selectedParts.forEach((partId) => {
+            if (partId.startsWith('__spacer__')) {
+                // 渲染占位符项
+                const spacerWidth = partConfig[partId]?.editWidth || 1;
+                html += `
+                <div class="edit-part-item edit-spacer-item" draggable="true" data-part-id="${partId}" style="display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 4px; margin-bottom: 3px; background: rgba(108, 92, 231, 0.1); border: 1px dashed rgba(108, 92, 231, 0.5); cursor: move;">
+                    <span style="color: rgba(255,255,255,0.3); font-size: 11px;">☰</span>
+                    <span style="flex: 1; color: rgba(255,255,255,0.5); font-size: 11px; font-style: italic;">⬜ 占位符</span>
+                    <select class="edit-part-width" data-part-id="${partId}" style="width: 42px; padding: 1px 2px; font-size: 10px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); border-radius: 3px; color: white;">
+                        <option value="1" ${spacerWidth == 1 ? 'selected' : ''}>1</option>
+                        <option value="2" ${spacerWidth == 2 ? 'selected' : ''}>2</option>
+                        <option value="3" ${spacerWidth == 3 ? 'selected' : ''}>3</option>
+                        <option value="4" ${spacerWidth == 4 ? 'selected' : ''}>4</option>
+                    </select>
+                    <button type="button" class="delete-spacer-btn" data-spacer-id="${partId}" style="background: rgba(255,100,100,0.2); border: none; border-radius: 3px; color: #ff6b6b; padding: 2px 6px; cursor: pointer; font-size: 10px;">×</button>
+                </div>`;
+            } else {
+                // 渲染普通 Part 项
+                const part = this.parts[partId];
+                if (!part) return;
+                const defaultWidth = (part.type === 'textarea') ? 2 : 1;
+                const editWidth = partConfig[partId]?.editWidth || defaultWidth;
+                html += `
+                <div class="edit-part-item" draggable="true" data-part-id="${partId}" style="display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 4px; margin-bottom: 3px; background: rgba(255,255,255,0.03); cursor: move;">
+                    <span style="color: rgba(255,255,255,0.3); font-size: 11px;">☰</span>
+                    <span style="flex: 1; color: white; font-size: 12px;">${part.icon || ''} ${part.label}</span>
+                    <select class="edit-part-width" data-part-id="${partId}" style="width: 42px; padding: 1px 2px; font-size: 10px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); border-radius: 3px; color: white;">
+                        <option value="1" ${editWidth == 1 ? 'selected' : ''}>1</option>
+                        <option value="2" ${editWidth == 2 ? 'selected' : ''}>2</option>
+                        <option value="3" ${editWidth == 3 ? 'selected' : ''}>3</option>
+                        <option value="4" ${editWidth == 4 ? 'selected' : ''}>4</option>
+                    </select>
+                    <button type="button" class="insert-spacer-btn" data-after-id="${partId}" style="background: rgba(108, 92, 231, 0.2); border: none; border-radius: 3px; color: rgba(255,255,255,0.6); padding: 2px 6px; cursor: pointer; font-size: 10px;" title="在此后插入占位符">+</button>
+                </div>`;
+            }
         });
 
-        // 初始化布局预览
-        this.updateLayoutPreview();
+        container.innerHTML = html;
+
+        this.bindEditPartsDrag();
+        this.bindEditPartsPreviewEvents();
+        this.bindEditSpacerEvents();
+        this.updateEditLayoutPreview();
+    }
+
+    // 绑定占位符事件（插入和删除）
+    bindEditSpacerEvents() {
+        // 插入占位符按钮
+        document.querySelectorAll('#moduleEditPartsSelector .insert-spacer-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const afterId = btn.dataset.afterId;
+                this.insertEditSpacer(afterId);
+            });
+        });
+        // 删除占位符按钮
+        document.querySelectorAll('#moduleEditPartsSelector .delete-spacer-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const spacerId = btn.dataset.spacerId;
+                this.deleteEditSpacer(spacerId);
+            });
+        });
+    }
+
+    // 插入占位符
+    insertEditSpacer(afterPartId) {
+        const spacerId = `__spacer__${Date.now()}`;
+        const container = document.getElementById('moduleEditPartsSelector');
+        const afterItem = container.querySelector(`[data-part-id="${afterPartId}"]`);
+
+        if (afterItem) {
+            const spacerHtml = `
+            <div class="edit-part-item edit-spacer-item" draggable="true" data-part-id="${spacerId}" style="display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 4px; margin-bottom: 3px; background: rgba(108, 92, 231, 0.1); border: 1px dashed rgba(108, 92, 231, 0.5); cursor: move;">
+                <span style="color: rgba(255,255,255,0.3); font-size: 11px;">☰</span>
+                <span style="flex: 1; color: rgba(255,255,255,0.5); font-size: 11px; font-style: italic;">⬜ 占位符</span>
+                <select class="edit-part-width" data-part-id="${spacerId}" style="width: 42px; padding: 1px 2px; font-size: 10px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); border-radius: 3px; color: white;">
+                    <option value="1" selected>1</option>
+                    <option value="2">2</option>
+                    <option value="3">3</option>
+                </select>
+                <button type="button" class="delete-spacer-btn" data-spacer-id="${spacerId}" style="background: rgba(255,100,100,0.2); border: none; border-radius: 3px; color: #ff6b6b; padding: 2px 6px; cursor: pointer; font-size: 10px;">×</button>
+            </div>`;
+            afterItem.insertAdjacentHTML('afterend', spacerHtml);
+
+            // 重新绑定事件
+            this.bindEditPartsDrag();
+            this.bindEditPartsPreviewEvents();
+            this.bindEditSpacerEvents();
+            this.updateEditLayoutPreview();
+        }
+    }
+
+    // 删除占位符
+    deleteEditSpacer(spacerId) {
+        const item = document.querySelector(`#moduleEditPartsSelector [data-part-id="${spacerId}"]`);
+        if (item) {
+            item.remove();
+            this.updateEditLayoutPreview();
+        }
+    }
+
+    renderCardPartsSelector(selectedParts = [], partConfig = {}) {
+        const container = document.getElementById('moduleCardPartsSelector');
+
+        // 只显示统一选择的 Parts（包括占位符）
+        if (selectedParts.length === 0) {
+            container.innerHTML = '<p style="color: rgba(255,255,255,0.5); text-align: center; padding: 12px; font-size: 11px;">请先在上方选择模块关联的 Parts</p>';
+            return;
+        }
+
+        let html = '';
+        selectedParts.forEach((partId) => {
+            if (partId.startsWith('__spacer__')) {
+                // 渲染占位符项
+                const spacerWidth = partConfig[partId]?.cardWidth || 1;
+                html += `
+                <div class="card-part-item card-spacer-item" draggable="true" data-part-id="${partId}" style="display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 4px; margin-bottom: 3px; background: rgba(108, 92, 231, 0.1); border: 1px dashed rgba(108, 92, 231, 0.5); cursor: move;">
+                    <span style="color: rgba(255,255,255,0.3); font-size: 11px;">☰</span>
+                    <span style="flex: 1; color: rgba(255,255,255,0.5); font-size: 11px; font-style: italic;">⬜ 占位符</span>
+                    <select class="card-part-width" data-part-id="${partId}" style="width: 42px; padding: 1px 2px; font-size: 10px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); border-radius: 3px; color: white;">
+                        <option value="1" ${spacerWidth == 1 ? 'selected' : ''}>1</option>
+                        <option value="2" ${spacerWidth == 2 ? 'selected' : ''}>2</option>
+                        <option value="3" ${spacerWidth == 3 ? 'selected' : ''}>3</option>
+                        <option value="4" ${spacerWidth == 4 ? 'selected' : ''}>4</option>
+                    </select>
+                    <button type="button" class="delete-card-spacer-btn" data-spacer-id="${partId}" style="background: rgba(255,100,100,0.2); border: none; border-radius: 3px; color: #ff6b6b; padding: 2px 6px; cursor: pointer; font-size: 10px;">×</button>
+                </div>`;
+            } else {
+                // 渲染普通 Part 项
+                const part = this.parts[partId];
+                if (!part) return;
+                const cardWidth = partConfig[partId]?.cardWidth || 1;
+                html += `
+                <div class="card-part-item" draggable="true" data-part-id="${partId}" style="display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 4px; margin-bottom: 3px; background: rgba(255,255,255,0.03); cursor: move;">
+                    <span style="color: rgba(255,255,255,0.3); font-size: 11px;">☰</span>
+                    <span style="flex: 1; color: white; font-size: 12px;">${part.icon || ''} ${part.label}</span>
+                    <select class="card-part-width" data-part-id="${partId}" style="width: 42px; padding: 1px 2px; font-size: 10px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); border-radius: 3px; color: white;">
+                        <option value="1" ${cardWidth == 1 ? 'selected' : ''}>1</option>
+                        <option value="2" ${cardWidth == 2 ? 'selected' : ''}>2</option>
+                        <option value="3" ${cardWidth == 3 ? 'selected' : ''}>3</option>
+                        <option value="4" ${cardWidth == 4 ? 'selected' : ''}>4</option>
+                    </select>
+                    <button type="button" class="insert-card-spacer-btn" data-after-id="${partId}" style="background: rgba(108, 92, 231, 0.2); border: none; border-radius: 3px; color: rgba(255,255,255,0.6); padding: 2px 6px; cursor: pointer; font-size: 10px;" title="在此后插入占位符">+</button>
+                </div>`;
+            }
+        });
+
+        container.innerHTML = html;
+
+        this.bindCardPartsDrag();
+        this.bindCardPartsPreviewEvents();
+        this.bindCardSpacerEvents();
+        this.updateCardLayoutPreview();
+    }
+
+    // 绑定卡片占位符事件（插入和删除）
+    bindCardSpacerEvents() {
+        // 插入占位符按钮
+        document.querySelectorAll('#moduleCardPartsSelector .insert-card-spacer-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const afterId = btn.dataset.afterId;
+                this.insertCardSpacer(afterId);
+            });
+        });
+        // 删除占位符按钮
+        document.querySelectorAll('#moduleCardPartsSelector .delete-card-spacer-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const spacerId = btn.dataset.spacerId;
+                this.deleteCardSpacer(spacerId);
+            });
+        });
+    }
+
+    // 插入卡片占位符
+    insertCardSpacer(afterPartId) {
+        const spacerId = `__spacer__card_${Date.now()}`;
+        const container = document.getElementById('moduleCardPartsSelector');
+        const afterItem = container.querySelector(`[data-part-id="${afterPartId}"]`);
+
+        if (afterItem) {
+            const spacerHtml = `
+            <div class="card-part-item card-spacer-item" draggable="true" data-part-id="${spacerId}" style="display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 4px; margin-bottom: 3px; background: rgba(108, 92, 231, 0.1); border: 1px dashed rgba(108, 92, 231, 0.5); cursor: move;">
+                <span style="color: rgba(255,255,255,0.3); font-size: 11px;">☰</span>
+                <span style="flex: 1; color: rgba(255,255,255,0.5); font-size: 11px; font-style: italic;">⬜ 占位符</span>
+                <select class="card-part-width" data-part-id="${spacerId}" style="width: 42px; padding: 1px 2px; font-size: 10px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); border-radius: 3px; color: white;">
+                    <option value="1" selected>1</option>
+                    <option value="2">2</option>
+                    <option value="3">3</option>
+                </select>
+                <button type="button" class="delete-card-spacer-btn" data-spacer-id="${spacerId}" style="background: rgba(255,100,100,0.2); border: none; border-radius: 3px; color: #ff6b6b; padding: 2px 6px; cursor: pointer; font-size: 10px;">×</button>
+            </div>`;
+            afterItem.insertAdjacentHTML('afterend', spacerHtml);
+
+            // 重新绑定事件
+            this.bindCardPartsDrag();
+            this.bindCardPartsPreviewEvents();
+            this.bindCardSpacerEvents();
+            this.updateCardLayoutPreview();
+        }
+    }
+
+    // 删除卡片占位符
+    deleteCardSpacer(spacerId) {
+        const item = document.querySelector(`#moduleCardPartsSelector [data-part-id="${spacerId}"]`);
+        if (item) {
+            item.remove();
+            this.updateCardLayoutPreview();
+        }
+    }
+
+    bindEditPartsDrag() {
+        const container = document.getElementById('moduleEditPartsSelector');
+        let draggedElement = null;
+
+        container.querySelectorAll('.edit-part-item').forEach(item => {
+            item.addEventListener('dragstart', () => { draggedElement = item; item.style.opacity = '0.5'; });
+            item.addEventListener('dragend', () => { item.style.opacity = '1'; draggedElement = null; this.updateEditLayoutPreview(); });
+            item.addEventListener('dragover', (e) => e.preventDefault());
+            item.addEventListener('dragenter', (e) => {
+                e.preventDefault();
+                if (draggedElement && draggedElement !== item) {
+                    const rect = item.getBoundingClientRect();
+                    const midY = rect.top + rect.height / 2;
+                    if (e.clientY < midY) {
+                        container.insertBefore(draggedElement, item);
+                    } else {
+                        container.insertBefore(draggedElement, item.nextSibling);
+                    }
+                    this.updateEditLayoutPreview(); // 实时更新预览
+                }
+            });
+        });
+    }
+
+    bindCardPartsDrag() {
+        const container = document.getElementById('moduleCardPartsSelector');
+        let draggedElement = null;
+
+        container.querySelectorAll('.card-part-item').forEach(item => {
+            item.addEventListener('dragstart', () => { draggedElement = item; item.style.opacity = '0.5'; });
+            item.addEventListener('dragend', () => { item.style.opacity = '1'; draggedElement = null; this.updateCardLayoutPreview(); });
+            item.addEventListener('dragover', (e) => e.preventDefault());
+            item.addEventListener('dragenter', (e) => {
+                e.preventDefault();
+                if (draggedElement && draggedElement !== item) {
+                    const rect = item.getBoundingClientRect();
+                    const midY = rect.top + rect.height / 2;
+                    if (e.clientY < midY) {
+                        container.insertBefore(draggedElement, item);
+                    } else {
+                        container.insertBefore(draggedElement, item.nextSibling);
+                    }
+                    this.updateCardLayoutPreview(); // 实时更新预览
+                }
+            });
+        });
+    }
+
+    // 绑定编辑 Parts 预览事件
+    bindEditPartsPreviewEvents() {
+        const container = document.getElementById('moduleEditPartsSelector');
+        container.querySelectorAll('.edit-part-cb, .edit-part-width').forEach(el => {
+            el.addEventListener('change', () => this.updateEditLayoutPreview());
+        });
+        document.getElementById('moduleEditColumns').addEventListener('change', () => this.updateEditLayoutPreview());
+    }
+
+    // 绑定卡片 Parts 预览事件
+    bindCardPartsPreviewEvents() {
+        const container = document.getElementById('moduleCardPartsSelector');
+        container.querySelectorAll('.card-part-cb, .card-part-width').forEach(el => {
+            el.addEventListener('change', () => this.updateCardLayoutPreview());
+        });
+        document.getElementById('moduleCardColumns').addEventListener('change', () => this.updateCardLayoutPreview());
+    }
+
+    // 更新编辑布局预览
+    updateEditLayoutPreview() {
+        const preview = document.getElementById('editLayoutPreview');
+        const columns = parseInt(document.getElementById('moduleEditColumns').value) || 2;
+
+        const items = [];
+        document.querySelectorAll('#moduleEditPartsSelector .edit-part-item').forEach(item => {
+            const partId = item.dataset.partId;
+            const sel = item.querySelector('.edit-part-width');
+            const width = Math.min(parseInt(sel?.value) || 1, columns);
+
+            // 占位符直接加入
+            if (partId.startsWith('__spacer__')) {
+                items.push({ type: 'spacer', label: '占位', icon: '⬜', width });
+                return;
+            }
+
+            // 普通 Part 直接加入（不需要勾选）
+            const part = this.parts[partId];
+            if (part) {
+                items.push({ type: 'part', label: part.label || partId, icon: part.icon || '', width });
+            }
+        });
+
+        if (items.length === 0) {
+            preview.innerHTML = '<p style="color: rgba(255,255,255,0.4); font-size: 11px; text-align: center; margin: 0;">请先在上方选择模块关联的 Parts</p>';
+            return;
+        }
+
+        preview.innerHTML = `
+            <div style="display: grid; grid-template-columns: repeat(${columns}, 1fr); gap: 6px;">
+                ${items.map(item => {
+            if (item.type === 'spacer') {
+                return `<div style="grid-column: span ${item.width}; padding: 6px 8px; background: rgba(108, 92, 231, 0.1); border: 1px dashed rgba(108, 92, 231, 0.4); border-radius: 4px; font-size: 10px; color: rgba(255,255,255,0.4); text-align: center; font-style: italic;">占位</div>`;
+            }
+            return `<div style="grid-column: span ${item.width}; padding: 6px 8px; background: rgba(108, 92, 231, 0.25); border: 1px solid rgba(108, 92, 231, 0.5); border-radius: 4px; font-size: 11px; color: rgba(255,255,255,0.8); text-align: center;">${item.icon} ${item.label}</div>`;
+        }).join('')}
+            </div>
+        `;
+    }
+
+    // 更新卡片布局预览
+    updateCardLayoutPreview() {
+        const preview = document.getElementById('cardLayoutPreview');
+        const columns = parseInt(document.getElementById('moduleCardColumns').value) || 2;
+
+        const items = [];
+        document.querySelectorAll('#moduleCardPartsSelector .card-part-item').forEach(item => {
+            const partId = item.dataset.partId;
+            const sel = item.querySelector('.card-part-width');
+            const width = Math.min(parseInt(sel?.value) || 1, columns);
+
+            // 占位符直接加入
+            if (partId.startsWith('__spacer__')) {
+                items.push({ type: 'spacer', label: '占位', icon: '⬜', width });
+                return;
+            }
+
+            // 普通 Part 直接加入（不需要勾选）
+            const part = this.parts[partId];
+            if (part) {
+                items.push({ type: 'part', label: part.label || partId, icon: part.icon || '', width });
+            }
+        });
+
+        if (items.length === 0) {
+            preview.innerHTML = '<p style="color: rgba(255,255,255,0.4); font-size: 11px; text-align: center; margin: 0;">请先在上方选择模块关联的 Parts</p>';
+            return;
+        }
+
+        // 所有 Parts 都使用 grid 布局，包括第一个（标题）
+        preview.innerHTML = `
+            <div style="background: rgba(26, 26, 46, 0.8); padding: 10px; border-radius: 6px; border: 1px solid rgba(108, 92, 231, 0.3);">
+                <div style="display: grid; grid-template-columns: repeat(${columns}, 1fr); gap: 4px;">
+                    ${items.map((item, index) => {
+            if (item.type === 'spacer') {
+                return `<div style="grid-column: span ${item.width}; padding: 4px 6px; background: rgba(108, 92, 231, 0.1); border: 1px dashed rgba(108, 92, 231, 0.4); border-radius: 3px; font-size: 10px; color: rgba(255,255,255,0.4); text-align: center; font-style: italic;">占位</div>`;
+            }
+            // 第一个 Part 用不同的样式表示它是标题
+            const bgColor = index === 0 ? 'rgba(108, 92, 231, 0.3)' : 'rgba(108, 92, 231, 0.2)';
+            const label = index === 0 ? `${item.icon} ${item.label} (标题)` : `${item.icon} ${item.label}`;
+            return `<div style="grid-column: span ${item.width}; padding: 4px 6px; background: ${bgColor}; border: 1px solid rgba(108, 92, 231, 0.4); border-radius: 3px; font-size: 10px; color: rgba(255,255,255,0.7); text-align: center;">${label}</div>`;
+        }).join('')}
+                </div>
+            </div>
+        `;
+    }
+
+    getEditParts() {
+        const parts = [];
+        document.querySelectorAll('#moduleEditPartsSelector .edit-part-item').forEach(item => {
+            parts.push(item.dataset.partId);
+        });
+        return parts;
+    }
+
+    getCardParts() {
+        const parts = [];
+        document.querySelectorAll('#moduleCardPartsSelector .card-part-item').forEach(item => {
+            parts.push(item.dataset.partId);
+        });
+        return parts;
+    }
+
+    getPartConfig() {
+        const config = {};
+        // 收集 editWidth
+        document.querySelectorAll('#moduleEditPartsSelector .edit-part-width').forEach(sel => {
+            const partId = sel.dataset.partId;
+            if (!config[partId]) config[partId] = {};
+            config[partId].editWidth = parseInt(sel.value) || 1;
+        });
+        // 收集 cardWidth
+        document.querySelectorAll('#moduleCardPartsSelector .card-part-width').forEach(sel => {
+            const partId = sel.dataset.partId;
+            if (!config[partId]) config[partId] = {};
+            config[partId].cardWidth = parseInt(sel.value) || 1;
+        });
+        return config;
     }
 
     bindDragEvents() {
@@ -994,7 +1715,10 @@ class ModulesManager {
         const name = document.getElementById('moduleName').value.trim();
         const icon = document.getElementById('moduleIcon').value.trim() || '📦';
         const color = document.getElementById('moduleColor').value;
-        const layoutType = document.getElementById('moduleLayoutType').value;
+        const editColumns = parseInt(document.getElementById('moduleEditColumns').value) || 2;
+        const cardColumns = parseInt(document.getElementById('moduleCardColumns').value) || 2;
+        const enabled = document.getElementById('moduleEnabled').checked;
+        const showCheckbox = document.getElementById('moduleShowCheckbox').checked;
 
         if (!id || !name) {
             alert('模块 ID 和名称不能为空');
@@ -1006,14 +1730,21 @@ class ModulesManager {
             return;
         }
 
-        // 获取选中的 Parts（按拖拽后的顺序）
-        const selectedParts = this.getSelectedPartsInOrder();
+        // 获取统一选择的 Parts 和布局顺序
+        const parts = this.getSelectedModuleParts();  // 统一选择的 Parts
+        const editParts = this.getEditParts();         // 编辑页面布局顺序（可含占位符）
+        const cardParts = this.getCardParts();         // 卡片页面布局顺序（可含占位符）
+        const partConfig = this.getPartConfig();
 
         this.modules[id] = {
-            id, name, icon, color,
-            parts: selectedParts,
-            displayOptions: { floatingBall: true, contextMenu: true, tabOrder: 99 },
-            layout: { type: layoutType }
+            id, name, icon, color, enabled, showCheckbox,
+            parts,       // 统一选择的 Parts
+            editParts,   // 编辑页面布局
+            cardParts,   // 卡片页面布局
+            partConfig,
+            editLayout: { columns: editColumns },
+            cardLayout: { columns: cardColumns },
+            displayOptions: { floatingBall: true, contextMenu: true, tabOrder: 99 }
         };
 
         await this.saveModules();
@@ -1031,13 +1762,25 @@ class ModulesManager {
         }
     }
 
-    render() {
+    async render() {
         const list = document.getElementById('modulesList');
         const empty = document.getElementById('modulesEmptyState');
 
         if (!list) return;
 
-        const modulesArray = Object.values(this.modules);
+        // 获取保存的模块顺序
+        const { moduleOrder = [] } = await chrome.storage.local.get('moduleOrder');
+
+        // 按顺序排列模块（未在顺序中的放后面）
+        let modulesArray = Object.values(this.modules);
+        modulesArray.sort((a, b) => {
+            const indexA = moduleOrder.indexOf(a.id);
+            const indexB = moduleOrder.indexOf(b.id);
+            if (indexA === -1 && indexB === -1) return 0;
+            if (indexA === -1) return 1;
+            if (indexB === -1) return -1;
+            return indexA - indexB;
+        });
 
         if (modulesArray.length === 0) {
             list.innerHTML = '';
@@ -1051,27 +1794,99 @@ class ModulesManager {
 
     bindModuleEvents() {
         document.querySelectorAll('.edit-module-btn').forEach(btn => {
-            btn.addEventListener('click', () => this.openModal(btn.dataset.id));
+            btn.addEventListener('click', async () => {
+                try {
+                    await this.openModal(btn.dataset.id);
+                } catch (e) {
+                    console.error('Error opening module modal:', e);
+                }
+            });
         });
         document.querySelectorAll('.delete-module-btn').forEach(btn => {
             btn.addEventListener('click', () => this.deleteModule(btn.dataset.id));
         });
+
+        // 快速启禁用开关
+        document.querySelectorAll('.module-toggle-cb').forEach(cb => {
+            cb.addEventListener('change', async () => {
+                const moduleId = cb.dataset.id;
+                if (this.modules[moduleId]) {
+                    this.modules[moduleId].enabled = cb.checked;
+                    await this.saveModules();
+                    this.render();
+                    this.showToast(cb.checked ? '模块已启用' : '模块已禁用');
+                }
+            });
+        });
+
+        // 模块拖拽排序
+        this.bindModuleDragEvents();
+    }
+
+    bindModuleDragEvents() {
+        const container = document.getElementById('modulesList');
+        let draggedElement = null;
+
+        container.querySelectorAll('.module-item').forEach(item => {
+            item.addEventListener('dragstart', (e) => {
+                draggedElement = item;
+                item.style.opacity = '0.5';
+            });
+
+            item.addEventListener('dragend', (e) => {
+                item.style.opacity = '';
+                draggedElement = null;
+                this.saveModuleOrder();
+            });
+
+            item.addEventListener('dragover', (e) => {
+                e.preventDefault();
+            });
+
+            item.addEventListener('dragenter', (e) => {
+                e.preventDefault();
+                if (draggedElement && draggedElement !== item) {
+                    const rect = item.getBoundingClientRect();
+                    const midY = rect.top + rect.height / 2;
+                    if (e.clientY < midY) {
+                        container.insertBefore(draggedElement, item);
+                    } else {
+                        container.insertBefore(draggedElement, item.nextSibling);
+                    }
+                }
+            });
+        });
+    }
+
+    async saveModuleOrder() {
+        const order = [];
+        document.querySelectorAll('.module-item').forEach(item => {
+            order.push(item.dataset.moduleId);
+        });
+        await chrome.storage.local.set({ moduleOrder: order });
     }
 
     renderModuleCard(module) {
         const partsCount = module.parts?.length || 0;
+        const isEnabled = module.enabled !== false;
+        const disabledStyle = isEnabled ? '' : 'opacity: 0.6;';
 
         return `
-            <div class="rule-card">
+            <div class="rule-card module-item" data-module-id="${module.id}" draggable="true" style="${disabledStyle}">
                 <div class="rule-header">
-                    <div class="rule-info">
+                    <span class="drag-handle" style="color: rgba(255,255,255,0.3); cursor: move; margin-right: 8px;">☰</span>
+                    <div class="rule-info" style="flex: 1;">
                         <div class="rule-name">
                             ${module.icon} ${module.name}
                             <span class="rule-status enabled">${partsCount} 个字段</span>
                         </div>
                         <div class="rule-url">ID: ${module.id} · 颜色: ${module.color}</div>
                     </div>
-                    <div class="rule-actions">
+                    <div class="rule-actions" style="display: flex; align-items: center; gap: 8px;">
+                        <label class="toggle-switch" style="margin-right: 8px;" title="${isEnabled ? '点击禁用' : '点击启用'}">
+                            <input type="checkbox" class="module-toggle-cb" data-id="${module.id}" ${isEnabled ? 'checked' : ''}>
+                            <span class="toggle-slider"></span>
+                        </label>
                         <button class="btn btn-secondary btn-sm edit-module-btn" data-id="${module.id}">编辑</button>
                         <button class="btn btn-danger btn-sm delete-module-btn" data-id="${module.id}">删除</button>
                     </div>
@@ -1093,5 +1908,37 @@ class ModulesManager {
 document.addEventListener('DOMContentLoaded', () => {
     new SettingsManager();
     new PartsManager();
-    new ModulesManager();
+    window.modulesManager = new ModulesManager();
+
+    // 折叠/展开功能
+    setupCollapsibleSection('togglePartsBtn', 'partsList', 'partsEmptyState', 'partsCollapsed');
+    setupCollapsibleSection('toggleModulesBtn', 'modulesList', 'modulesEmptyState', 'modulesCollapsed');
 });
+
+// 可折叠区域辅助函数
+function setupCollapsibleSection(btnId, listId, emptyId, storageKey) {
+    const btn = document.getElementById(btnId);
+    const list = document.getElementById(listId);
+    const empty = document.getElementById(emptyId);
+
+    if (!btn || !list) return;
+
+    // 保存原始 display 样式
+    const originalDisplay = list.style.display || 'block';
+
+    // 恢复保存的状态
+    const isCollapsed = localStorage.getItem(storageKey) === 'true';
+    if (isCollapsed) {
+        list.style.display = 'none';
+        if (empty) empty.style.display = 'none';
+        btn.textContent = '▶';
+    }
+
+    btn.addEventListener('click', () => {
+        const isHidden = list.style.display === 'none';
+        list.style.display = isHidden ? originalDisplay : 'none';
+        if (empty) empty.style.display = isHidden ? '' : 'none';
+        btn.textContent = isHidden ? '▼' : '▶';
+        localStorage.setItem(storageKey, !isHidden);
+    });
+}

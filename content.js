@@ -15,6 +15,9 @@
             currentRule = message.rule;
             showQuickAddButton();
             sendResponse({ success: true });
+        } else if (message.action === 'extractData') {
+            const data = extractData(message.rule);
+            sendResponse({ data });
         }
     });
 
@@ -53,12 +56,12 @@
             const { settings } = await chrome.storage.local.get('settings');
             if (!settings || !settings.autoUpdate) return;
 
-            const extractRules = currentRule.extractRules;
-            const data = extractData(extractRules);
+            const data = extractData(currentRule);
             data.sourceUrl = window.location.href;
 
-            // 如果连标题都提取不到，说明可能页面没加载好，跳过
-            if (!data.title) return;
+            // 如果连标题都提取不到（或者该模块的主字段），说明可能页面没加载好，跳过
+            const titleValue = data.title || Object.values(data)[0];
+            if (!titleValue) return;
 
             const { requirements } = await chrome.storage.local.get('requirements');
             // 安全检查
@@ -106,24 +109,20 @@
         showPreviewModal(extractedData);
     }
 
-    // 使用XPath提取数据
-    function extractData(extractRules) {
+    // 使用XPath提取数据 (支持新旧格式)
+    function extractData(rule) {
         const data = {};
-        if (!extractRules) return data;
+        const mappings = rule.partMappings || rule.extractRules || {};
 
-        // 提取标题
-        if (extractRules.title) {
-            data.title = evaluateXPath(extractRules.title);
-        }
-
-        // 提取上线目标日期
-        if (extractRules.targetDate) {
-            data.targetDate = evaluateXPath(extractRules.targetDate); // 保持原始文本
-        }
-
-        // 提取状态
-        if (extractRules.status) {
-            data.status = evaluateXPath(extractRules.status);
+        for (const [partId, config] of Object.entries(mappings)) {
+            let value = '';
+            if (typeof config === 'string') {
+                // 兼容旧格式 rule.extractRules.title = "xpath"
+                value = evaluateXPath(config);
+            } else if (config.xpath) {
+                value = evaluateXPath(config.xpath) || config.fallback || '';
+            }
+            data[partId] = value;
         }
 
         return data;

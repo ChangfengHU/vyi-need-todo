@@ -4,6 +4,7 @@
 
 /* CSS 变量 */
 :root {
+  color-scheme: dark;
   /* 主色调 */
   --primary-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
   --primary-color: #667eea;
@@ -153,10 +154,26 @@ body {
   gap: var(--spacing-sm);
   padding: 0 var(--spacing-lg);
   margin-bottom: var(--spacing-md);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* 隐藏滚动条但保持功能 */
+.tab-nav::-webkit-scrollbar {
+  height: 0;
+  display: none;
+}
+
+.tab-nav {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
 
 .tab-btn {
-  flex: 1;
+  flex-shrink: 0;
+  min-width: fit-content;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -446,6 +463,7 @@ body {
   color: var(--text-secondary);
   display: -webkit-box;
   -webkit-line-clamp: 2;
+  line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
   margin-bottom: var(--spacing-sm);
@@ -583,6 +601,7 @@ body {
   color: var(--text-primary);
   display: -webkit-box;
   -webkit-line-clamp: 4;
+  line-clamp: 4;
   -webkit-box-orient: vertical;
   overflow: hidden;
   margin-bottom: var(--spacing-sm);
@@ -850,6 +869,13 @@ body {
   background-repeat: no-repeat;
   background-position: right 12px center;
   padding-right: 36px;
+}
+
+.form-select option {
+  background-color: #1e1e32;
+  /* Fallback dark color */
+  background-color: var(--bg-dark-light);
+  color: var(--text-primary);
 }
 
 .form-row {
@@ -1533,4 +1559,124 @@ body {
     background-color: rgba(48, 43, 99, 0.6) !important;
     color: rgba(255, 255, 255, 0.9) !important;
     border: 1px solid rgba(102, 126, 234, 0.3) !important;
+  }
+
+  /* =========================================
+   动态布局样式
+   ========================================= */
+  .items-list.grid {
+    display: grid;
+    grid-template-columns: repeat(var(--grid-cols, 2), 1fr);
+    gap: var(--spacing-md);
+  }
+
+  .items-list.vertical {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-md);
+  }
+
+  .items-list.horizontal {
+    display: flex;
+    flex-direction: row;
+    overflow-x: auto;
+    gap: var(--spacing-md);
+    padding-bottom: var(--spacing-sm);
+  }
+
+  .items-list.horizontal .item-card {
+    min-width: 200px;
+    flex-shrink: 0;
+  }
+
+  /* Part 渲染器特定样式 */
+  .item-meta-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    color: var(--text-secondary);
+  }
+
+  .item-text {
+    color: var(--text-primary);
+  }
+
+  .tag-select {
+    background: var(--primary-light);
+    color: var(--primary-dark);
+  }
+
+  .tag-ref {
+    background: rgba(102, 126, 234, 0.2);
+    border: 1px solid rgba(102, 126, 234, 0.3);
+  }
+
+  .required {
+    color: var(--priority-high);
+    margin-left: 2px;
+  }
+
+  .form-group[data-type="multiselect"] .checkbox-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    background: var(--card-bg);
+    padding: 10px;
+    border-radius: var(--radius-sm);
+  }
+
+  .checkbox-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    font-size: 13px;
+  }
+
+  .checkbox-item input {
+    width: 16px;
+    height: 16px;
+  }
+
+  /* Part 渲染相关 */
+  .part-icon-small {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    opacity: 0.8;
+  }
+
+  .item-meta-item {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .item-text.text-truncate {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+  }
+
+  /* =========================================
+   下拉选择框深色主题
+   ========================================= */
+  select.form-input {
+    background: rgba(30, 30, 50, 0.95) !important;
+    color: white !important;
+  }
+
+  select.form-input option {
+    background: #1a1a2e !important;
+    color: white !important;
+    padding: 8px 12px;
+  }
+
+  select.form-input option:hover,
+  select.form-input option:checked {
+    background: rgba(108, 92, 231, 0.5) !important;
+    color: white !important;
   }

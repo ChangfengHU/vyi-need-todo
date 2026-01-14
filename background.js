@@ -140,9 +140,10 @@ async function checkUrlMatch(url, sendResponse) {
             if (!rule.enabled) return false;
             try {
                 const pattern = rule.urlPattern
-                    .replace(/[.+?^${}()|[\]\\]/g, '\\$&')
-                    .replace(/\*/g, '.*');
-                const regex = new RegExp(pattern);
+                    .replace(/\./g, '\\.')
+                    .replace(/\*/g, '.*')
+                    .replace(/\?/g, '.');
+                const regex = new RegExp('^' + pattern + '$');
                 return regex.test(url);
             } catch (e) {
                 return false;
@@ -205,6 +206,16 @@ chrome.runtime.onInstalled.addListener(async (details) => {
                     icon: '📥',
                     color: '#6c5ce7',
                     parts: ['title', 'status', 'targetDate', 'priority', 'description', 'sourceUrl', 'tags'],
+                    partConfig: {
+                        'title': { showInCard: true },
+                        'status': { showInCard: true },
+                        'targetDate': { showInCard: true },
+                        'priority': { showInCard: true },
+                        'description': { showInCard: false },
+                        'sourceUrl': { showInCard: true },
+                        'tags': { showInCard: true }
+                    },
+                    options: { showCheckbox: false },
                     displayOptions: { floatingBall: true, contextMenu: true, tabOrder: 1 },
                     layout: { type: 'vertical' }
                 },
@@ -214,6 +225,15 @@ chrome.runtime.onInstalled.addListener(async (details) => {
                     icon: '📅',
                     color: '#FF6B6B',
                     parts: ['title', 'dueDate', 'completed', 'priority', 'description', 'tags'],
+                    partConfig: {
+                        'title': { showInCard: true },
+                        'dueDate': { showInCard: true },
+                        'completed': { showInCard: false },
+                        'priority': { showInCard: true },
+                        'description': { showInCard: false },
+                        'tags': { showInCard: true }
+                    },
+                    options: { showCheckbox: true },
                     displayOptions: { floatingBall: true, contextMenu: true, tabOrder: 2 },
                     layout: { type: 'vertical' }
                 },
@@ -223,6 +243,12 @@ chrome.runtime.onInstalled.addListener(async (details) => {
                     icon: '📝',
                     color: '#4ECDC4',
                     parts: ['content', 'sourceUrl', 'tags'],
+                    partConfig: {
+                        'content': { showInCard: true },
+                        'sourceUrl': { showInCard: true },
+                        'tags': { showInCard: true }
+                    },
+                    options: { showCheckbox: false },
                     displayOptions: { floatingBall: true, contextMenu: false, tabOrder: 3 },
                     layout: { type: 'vertical' }
                 }
@@ -274,10 +300,12 @@ async function checkAndNotifyContentScript(tabId, url) {
         const matchedRule = rules.find(rule => {
             if (!rule.enabled) return false;
             try {
+                // 将通配符模式转换为正则 (处理 * 和 ?)
                 const pattern = rule.urlPattern
-                    .replace(/[.+?^${}()|[\]\\]/g, '\\$&')
-                    .replace(/\*/g, '.*');
-                const regex = new RegExp(pattern);
+                    .replace(/\./g, '\\.')
+                    .replace(/\*/g, '.*')
+                    .replace(/\?/g, '.');
+                const regex = new RegExp('^' + pattern + '$');
                 return regex.test(url);
             } catch (e) {
                 return false;
@@ -294,3 +322,50 @@ async function checkAndNotifyContentScript(tabId, url) {
         console.error('检查URL匹配失败:', error);
     }
 }
+
+/* =========================================
+   模块提醒系统
+   ========================================= */
+
+// 导入 ReminderManager
+importScripts('utils/reminder-manager.js');
+
+// 初始化提醒检查闹钟
+chrome.alarms.create('checkReminders', {
+    periodInMinutes: 1
+});
+
+// 监听提醒检查闹钟
+chrome.alarms.onAlarm.addListener(async (alarm) => {
+    if (alarm.name === 'checkReminders') {
+        await checkAndSendReminders();
+    }
+});
+
+// 检查并发送提醒
+async function checkAndSendReminders() {
+    try {
+        const dueItems = await ReminderManager.checkDueReminders();
+        
+        for (const { item, module } of dueItems) {
+            await ReminderManager.sendReminder(item, module);
+        }
+        
+        if (dueItems.length > 0) {
+            console.log(✅ 已发送  条提醒);
+        }
+    } catch (error) {
+        console.error('❌ 检查提醒失败:', error);
+    }
+}
+
+// 监听通知按钮点击
+chrome.notifications.onButtonClicked.addListener(async (notificationId, buttonIndex) => {
+    if (buttonIndex === 0) {
+        await ReminderManager.snoozeReminder(notificationId, 10);
+        chrome.notifications.clear(notificationId);
+    } else if (buttonIndex === 1) {
+        await ReminderManager.dismissReminder(notificationId);
+        chrome.notifications.clear(notificationId);
+    }
+});

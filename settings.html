@@ -10,6 +10,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <style>
         :root {
+            color-scheme: dark;
             --primary-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             --primary-color: #667eea;
             --bg-dark: #0f0c29;
@@ -379,6 +380,22 @@
             font-size: 13px;
         }
 
+        /* 强制 select 下拉框使用深色背景 */
+        select.form-input,
+        select {
+            background-color: #24243e !important;
+            background-color: var(--bg-dark-light) !important;
+            color: #ffffff !important;
+            color: var(--text-primary) !important;
+        }
+
+        select option {
+            background-color: #24243e !important;
+            background-color: var(--bg-dark-light) !important;
+            color: #ffffff !important;
+            color: var(--text-primary) !important;
+        }
+
         .toggle-group {
             display: flex;
             align-items: center;
@@ -539,18 +556,47 @@
 
         <!-- Part 管理 -->
         <section class="section">
-            <div class="section-header">
-                <h2 class="section-title">
-                    <span class="section-title-icon">📦</span>
-                    Part 管理
-                </h2>
+            <div class="section-header" style="display: flex; justify-content: space-between; align-items: center;">
+                <div style="display: flex; align-items: center; gap: 12px;">
+                    <h2 class="section-title" style="margin: 0;">
+                        <span class="section-title-icon">📦</span>
+                        Part 管理
+                    </h2>
+                    <button class="btn btn-secondary btn-sm" id="togglePartsBtn" title="折叠/展开"
+                        style="padding: 4px 8px; font-size: 12px;">▼</button>
+                </div>
                 <button class="btn btn-primary" id="addPartBtn">
                     <span>+</span> 新增 Part
                 </button>
             </div>
 
-            <div class="rules-list" id="partsList">
-                <!-- 动态渲染 -->
+            <!-- 搜索和筛选 -->
+            <div style="margin-bottom: 16px; display: flex; gap: 12px;">
+                <div style="flex: 1; position: relative;">
+                    <input type="text" id="partSearchInput" class="form-input" placeholder="搜索 Part 名称..."
+                        style="padding-left: 36px; margin: 0;">
+                    <span
+                        style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: rgba(255,255,255,0.5);">🔍</span>
+                </div>
+                <select id="partTypeFilter" class="form-input"
+                    style="width: 150px; margin: 0; background: #24243e; color: white;">
+                    <option value="" style="background: #24243e; color: white;">全部类型</option>
+                    <option value="text" style="background: #24243e; color: white;">文本</option>
+                    <option value="textarea" style="background: #24243e; color: white;">文本域</option>
+                    <option value="date" style="background: #24243e; color: white;">日期</option>
+                    <option value="datetime" style="background: #24243e; color: white;">日期时间</option>
+                    <option value="select" style="background: #24243e; color: white;">下拉选择</option>
+                    <option value="number" style="background: #24243e; color: white;">数字</option>
+                    <option value="url" style="background: #24243e; color: white;">URL</option>
+                </select>
+            </div>
+
+            <!-- Parts 列表容器 (固定高度，可滚动) -->
+            <div style="max-height: 400px; overflow-y: auto; margin-bottom: 16px;">
+                <div class="rules-list" id="partsList"
+                    style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;">
+                    <!-- 动态渲染 -->
+                </div>
             </div>
 
             <div class="empty-state" id="partsEmptyState" style="display: none;">
@@ -562,11 +608,15 @@
 
         <!-- 模块管理 -->
         <section class="section">
-            <div class="section-header">
-                <h2 class="section-title">
-                    <span class="section-title-icon">🎨</span>
-                    模块管理
-                </h2>
+            <div class="section-header" style="display: flex; justify-content: space-between; align-items: center;">
+                <div style="display: flex; align-items: center; gap: 12px;">
+                    <h2 class="section-title" style="margin: 0;">
+                        <span class="section-title-icon">🎨</span>
+                        模块管理
+                    </h2>
+                    <button class="btn btn-secondary btn-sm" id="toggleModulesBtn" title="折叠/展开"
+                        style="padding: 4px 8px; font-size: 12px;">▼</button>
+                </div>
                 <button class="btn btn-primary" id="addModuleBtn">
                     <span>+</span> 新增模块
                 </button>
@@ -718,26 +768,56 @@
                 <button class="modal-close" id="partModalClose">&times;</button>
             </div>
             <div class="modal-body">
-                <div class="form-group">
-                    <label class="form-label">Part ID *</label>
-                    <input type="text" class="form-input" id="partId" placeholder="例如: customField">
-                    <p class="form-hint">只能包含字母、数字和下划线</p>
+                <!-- Part ID 仅编辑时显示，新增时自动生成 -->
+                <div class="form-group" id="partIdGroup" style="display: none;">
+                    <label class="form-label">Part ID</label>
+                    <input type="text" class="form-input" id="partId" disabled
+                        style="background: rgba(255,255,255,0.05); color: rgba(255,255,255,0.5);">
                 </div>
                 <div class="form-group">
                     <label class="form-label">显示名称 *</label>
                     <input type="text" class="form-input" id="partLabel" placeholder="例如: 自定义字段">
                 </div>
                 <div class="form-group">
+                    <label class="form-label">图标</label>
+                    <div class="icon-selector-container" style="position: relative;">
+                        <div id="partIconPreview"
+                            style="width: 48px; height: 48px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 24px; cursor: pointer;">
+                            🏷️</div>
+                        <span
+                            style="color: rgba(255, 255, 255, 0.5); font-size: 12px; margin-left: 12px; position: absolute; left: 56px; top: 14px;">←
+                            点击选择图标</span>
+                        <div id="partIconPicker"
+                            style="display: none; position: absolute; top: 56px; left: 0; z-index: 100; background: #1a1a2e; border: 1px solid rgba(255,255,255,0.2); border-radius: 12px; padding: 12px; width: 380px; box-shadow: 0 10px 30px rgba(0,0,0,0.6);">
+                            <div id="partIconGrid"
+                                style="display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; max-height: 280px; overflow-y: auto;">
+                            </div>
+                        </div>
+                    </div>
+                    <input type="hidden" id="partIcon" value="🏷️">
+                </div>
+                <div class="form-group">
                     <label class="form-label">类型 *</label>
-                    <select class="form-input" id="partType">
-                        <option value="text">文本（单行）</option>
-                        <option value="textarea">文本域（多行）</option>
-                        <option value="date">日期</option>
-                        <option value="datetime">日期时间</option>
-                        <option value="select">下拉选择</option>
-                        <option value="number">数字</option>
-                        <option value="url">URL</option>
+                    <select class="form-input" id="partType" style="background: #24243e; color: white;">
+                        <option value="text" style="background: #24243e; color: white;">文本（单行）</option>
+                        <option value="textarea" style="background: #24243e; color: white;">文本域（多行）</option>
+                        <option value="date" style="background: #24243e; color: white;">日期</option>
+                        <option value="datetime" style="background: #24243e; color: white;">日期时间</option>
+                        <option value="select" style="background: #24243e; color: white;">下拉选择</option>
+                        <option value="number" style="background: #24243e; color: white;">数字</option>
+                        <option value="url" style="background: #24243e; color: white;">URL</option>
                     </select>
+                </div>
+                <div class="form-group" id="partOptionsGroup" style="display: none;">
+                    <label class="form-label">选项配置</label>
+                    <div id="partOptionsList" class="options-list"
+                        style="max-height: 200px; overflow-y: auto; margin-bottom: 10px; padding-right: 5px;">
+                        <!-- 动态生成的选项行 -->
+                    </div>
+                    <button type="button" id="addOptionBtn" class="btn btn-secondary btn-small" style="width: 100%;">
+                        + 添加选项
+                    </button>
+                    <p class="form-hint" style="margin-top: 8px;">可以修改选项名称和颜色</p>
                 </div>
                 <div class="form-group">
                     <div class="toggle-group">
@@ -758,7 +838,7 @@
 
     <!-- 模块模态框 -->
     <div class="modal-overlay" id="moduleModalOverlay">
-        <div class="modal">
+        <div class="modal" style="max-width: 720px; width: 95%;">
             <div class="modal-header">
                 <h2 class="modal-title" id="moduleModalTitle">新增模块</h2>
                 <button class="modal-close" id="moduleModalClose">&times;</button>
@@ -774,38 +854,113 @@
                 </div>
                 <div class="form-group">
                     <label class="form-label">图标</label>
-                    <input type="text" class="form-input" id="moduleIcon" placeholder="例如: 🐛" maxlength="2">
+                    <div class="icon-selector-container" style="position: relative;">
+                        <div class="selected-icon-preview" id="moduleIconPreview"
+                            style="width: 48px; height: 48px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 24px; cursor: pointer;">
+                            📦</div>
+                        <span
+                            style="color: rgba(255, 255, 255, 0.5); font-size: 12px; margin-left: 12px; position: absolute; left: 56px; top: 14px;">←
+                            点击选择图标</span>
+                        <div class="icon-picker-popover" id="moduleIconPicker"
+                            style="display: none; position: absolute; top: 56px; left: 0; z-index: 100; background: #1a1a2e; border: 1px solid rgba(255,255,255,0.2); border-radius: 12px; padding: 12px; width: 380px; box-shadow: 0 10px 30px rgba(0,0,0,0.6);">
+                            <div class="icon-picker-grid" id="moduleIconGrid"
+                                style="display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; max-height: 280px; overflow-y: auto;">
+                            </div>
+                        </div>
+                    </div>
+                    <input type="hidden" id="moduleIcon" value="📦">
                 </div>
                 <div class="form-group">
                     <label class="form-label">颜色</label>
                     <input type="color" class="form-input" id="moduleColor" value="#6c5ce7">
                 </div>
+
+                <!-- 模块关联 Parts -->
                 <div class="form-group">
-                    <label class="form-label">选择字段 (Parts) - 可拖拽排序</label>
-                    <div id="modulePartsSelector"
-                        style="max-height: 250px; overflow-y: auto; border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; padding: 12px; background: rgba(255,255,255,0.05);">
-                        <!-- 动态加载 Parts 列表 -->
+                    <label class="form-label">模块关联 Parts</label>
+                    <div id="modulePartsMultiSelect"
+                        style="max-height: 120px; overflow-y: auto; border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; padding: 10px; background: rgba(255,255,255,0.05); display: flex; flex-wrap: wrap; gap: 8px;">
+                        <!-- 动态加载 Parts 多选 -->
                     </div>
-                    <p class="form-hint">✓ 勾选字段并拖拽调整顺序</p>
+                    <p class="form-hint">选择该模块使用的字段，编辑/卡片页面配置将基于此列表</p>
                 </div>
 
-                <!-- 布局编辑器 -->
+                <!-- 编辑页面配置：左侧布局，右侧预览 -->
                 <div class="form-group">
-                    <label class="form-label">布局类型</label>
-                    <select class="form-input" id="moduleLayoutType">
-                        <option value="vertical">垂直布局 (一列)</option>
-                        <option value="horizontal">水平布局 (一行)</option>
-                        <option value="grid">网格布局 (2列)</option>
-                    </select>
+                    <label class="form-label">编辑页面配置</label>
+                    <div style="display: flex; gap: 12px;">
+                        <div style="flex: 1;">
+                            <div style="display: flex; gap: 8px; margin-bottom: 6px; align-items: center;">
+                                <span style="font-size: 11px; color: rgba(255,255,255,0.6);">列数:</span>
+                                <select class="form-input" id="moduleEditColumns" style="width: 80px; padding: 4px;">
+                                    <option value="1">1 列</option>
+                                    <option value="2" selected>2 列</option>
+                                    <option value="3">3 列</option>
+                                    <option value="4">4 列</option>
+                                </select>
+                            </div>
+                            <div id="moduleEditPartsSelector"
+                                style="max-height: 180px; overflow-y: auto; border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; padding: 8px; background: rgba(255,255,255,0.05);">
+                            </div>
+                        </div>
+                        <div style="flex: 1;">
+                            <div style="font-size: 11px; color: rgba(255,255,255,0.5); margin-bottom: 6px;">布局预览</div>
+                            <div id="editLayoutPreview"
+                                style="min-height: 180px; padding: 12px; background: rgba(102, 126, 234, 0.05); border: 1px dashed rgba(102, 126, 234, 0.3); border-radius: 8px;">
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
-                <!-- 布局预览 -->
+                <!-- 卡片页面配置：左侧布局，右侧预览 -->
                 <div class="form-group">
-                    <label class="form-label">布局预览</label>
-                    <div id="layoutPreview"
-                        style="border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; padding: 16px; background: rgba(255,255,255,0.03); min-height: 100px;">
-                        <!-- 动态预览 -->
+                    <label class="form-label">卡片页面配置</label>
+                    <div style="display: flex; gap: 12px;">
+                        <div style="flex: 1;">
+                            <div style="display: flex; gap: 8px; margin-bottom: 6px; align-items: center;">
+                                <span style="font-size: 11px; color: rgba(255,255,255,0.6);">列数:</span>
+                                <select class="form-input" id="moduleCardColumns" style="width: 80px; padding: 4px;">
+                                    <option value="1">1 列</option>
+                                    <option value="2" selected>2 列</option>
+                                    <option value="3">3 列</option>
+                                    <option value="4">4 列</option>
+                                </select>
+                            </div>
+                            <div id="moduleCardPartsSelector"
+                                style="max-height: 180px; overflow-y: auto; border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; padding: 8px; background: rgba(255,255,255,0.05);">
+                            </div>
+                        </div>
+                        <div style="flex: 1;">
+                            <div style="font-size: 11px; color: rgba(255,255,255,0.5); margin-bottom: 6px;">布局预览</div>
+                            <div id="cardLayoutPreview"
+                                style="min-height: 180px; padding: 12px; background: rgba(102, 126, 234, 0.05); border: 1px dashed rgba(102, 126, 234, 0.3); border-radius: 8px;">
+                            </div>
+                        </div>
                     </div>
+                </div>
+
+                <!-- 启用开关 -->
+                <div class="form-group">
+                    <div class="toggle-group">
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="moduleEnabled" checked>
+                            <span class="toggle-slider"></span>
+                        </label>
+                        <label class="form-label" style="margin-bottom: 0;">启用此模块</label>
+                    </div>
+                    <p class="form-hint">禁用后，此模块将不会显示在浮球和右键菜单中</p>
+                </div>
+
+                <!-- 显示复选框选项 -->
+                <div class="form-group">
+                    <div class="toggle-group">
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="moduleShowCheckbox">
+                            <span class="toggle-slider"></span>
+                        </label>
+                        <label class="form-label" style="margin-bottom: 0;">显示复选框</label>
+                    </div>
+                    <p class="form-hint">开启后，模块卡片左侧显示可勾选的复选框（如待办模块）</p>
                 </div>
             </div>
             <div class="modal-footer">
@@ -834,6 +989,7 @@
 
     <div class="toast" id="toast"></div>
 
+    <script src="storage/modular-storage.js"></script>
     <script src="settings.js"></script>
 </body>
 

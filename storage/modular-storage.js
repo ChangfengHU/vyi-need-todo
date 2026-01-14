@@ -167,12 +167,26 @@ async function deleteModule(moduleId) {
 
 /**
  * 获取启用的模块（用于 UI 渲染）
+ * 使用保存的 moduleOrder 排序
  */
 async function getEnabledModules() {
     const modules = await getModules();
-    return Object.values(modules)
-        .filter(m => m.displayOptions.floatingBall || m.displayOptions.contextMenu)
-        .sort((a, b) => a.displayOptions.tabOrder - b.displayOptions.tabOrder);
+    const { moduleOrder = [] } = await chrome.storage.local.get('moduleOrder');
+
+    let enabledModules = Object.values(modules)
+        .filter(m => m.enabled !== false); // 启用的模块
+
+    // 按 moduleOrder 排序
+    enabledModules.sort((a, b) => {
+        const indexA = moduleOrder.indexOf(a.id);
+        const indexB = moduleOrder.indexOf(b.id);
+        if (indexA === -1 && indexB === -1) return 0;
+        if (indexA === -1) return 1;
+        if (indexB === -1) return -1;
+        return indexA - indexB;
+    });
+
+    return enabledModules;
 }
 
 // =====================================
@@ -229,7 +243,7 @@ async function addItem(moduleId, data) {
         const part = parts[partId];
         if (!part) continue;
 
-        const isRequired = module.partConfig[partId]?.required ?? part.required;
+        const isRequired = (module.partConfig && module.partConfig[partId]) ? module.partConfig[partId].required : part.required;
         if (isRequired && !data[partId]) {
             throw new Error(`Required field "${part.label}" is missing`);
         }
@@ -272,7 +286,7 @@ async function updateItem(itemId, data) {
         const part = parts[partId];
         if (!part) continue;
 
-        const isRequired = module.partConfig[partId]?.required ?? part.required;
+        const isRequired = (module.partConfig && module.partConfig[partId]) ? module.partConfig[partId].required : part.required;
         const value = data[partId] !== undefined ? data[partId] : item.data[partId];
         if (isRequired && !value) {
             throw new Error(`Required field "${part.label}" is missing`);
@@ -427,4 +441,55 @@ if (typeof module !== 'undefined' && module.exports) {
         resolveModuleReference,
         getReferencableItems
     };
+} else {
+    // 暴露到全局或 window
+    window.ModularStorage = {
+        getParts, getPart, savePart, deletePart, getPartReferences,
+        getModules, getModule, saveModule, deleteModule, getEnabledModules,
+        getItems, getItem, addItem, updateItem, deleteItem, searchItems,
+        resolveModuleReference, getReferencableItems
+    };
+    // 为兼容之前的直接调用，也可以保留全局函数
+    // 但建议后续统一使用 ModularStorage.getParts()
 }
+
+// =====================================
+// 规则相关 (Rules)
+// =====================================
+
+async function getRules() {
+    const result = await chrome.storage.local.get('xpathRules');
+    return result.xpathRules || [];
+}
+
+async function getMatchingRule(url) {
+    const rules = await getRules();
+    const enabledRules = rules.filter(r => r.enabled);
+
+    for (const rule of enabledRules) {
+        if (matchUrl(url, rule.urlPattern)) {
+            return rule;
+        }
+    }
+    return null;
+}
+
+/**
+ * URL 匹配模式校验 (通配符)
+ */
+function matchUrl(url, pattern) {
+    if (!pattern) return false;
+    // 将通配符模式转换为正则
+    const regex = new RegExp('^' + pattern.replace(/\./g, '\\.').replace(/\*/g, '.*').replace(/\?/g, '.') + '$');
+    return regex.test(url);
+}
+
+// 更新 ModularStorage 导出
+if (typeof window !== 'undefined' && window.ModularStorage) {
+    window.ModularStorage = {
+        ...window.ModularStorage,
+        getRules,
+        getMatchingRule
+    };
+}
+
